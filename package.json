@@ -1,0 +1,45 @@
+{
+  "name": "haemos",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Haemos — Smart Digital Blood Banking Management System",
+  "license": "UNLICENSED",
+  "type": "module",
+  "engines": {
+    "node": ">=22.0.0",
+    "npm": ">=10.0.0"
+  },
+  "workspaces": [
+    "packages/*",
+    "apps/*"
+  ],
+  "scripts": {
+    "build": "npm run build --workspace @haemos/contracts && npm run build --workspace @haemos/api && npm run build --workspace @haemos/web-internal && npm run build --workspace @haemos/web-hospital",
+    "typecheck": "npm run typecheck --workspaces --if-present",
+    "lint": "eslint .",
+    "lint:fix": "eslint . --fix",
+    "format": "prettier --write \"**/*.{ts,tsx,json,md,css}\"",
+    "format:check": "prettier --check \"**/*.{ts,tsx,json,md,css}\"",
+    "test": "npm run test --workspaces --if-present",
+    "dev": "npm run dev --workspace @haemos/api",
+    "db:migrate": "npm run db:migrate --workspace @haemos/api",
+    "db:verify": "npm run db:verify --workspace @haemos/api",
+    "db:seed": "npm run db:seed --workspace @haemos/api",
+    "verify": "npm run format:check && npm run typecheck && npm run lint && npm run test",
+    "prepare": "node scripts/install-git-hooks.mjs"
+  },
+  "devDependencies": {
+    "@eslint/js": "^9.17.0",
+    "@types/node": "^22.10.2",
+    "eslint": "^9.17.0",
+    "prettier": "^3.4.2",
+    "typescript": "^5.7.2",
+    "typescript-eslint": "^8.18.1",
+    "vite": "^6.4.6",
+    "vitest": "^3.0.5"
+  },
+  "overrides": {
+    "comment": "Pin a SINGLE Vite major across the workspace. Vitest's range admits Vite 5, which npm would resolve alongside the apps' Vite 6; two copies produce two incompatible sets of Vite types and break typechecking of vite.config.ts.",
+    "vite": "^6.4.6"
+  }
+}

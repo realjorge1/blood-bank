@@ -1,0 +1,124 @@
+# =============================================================================
+# Local development dependencies.
+#
+# This file is for DEVELOPMENT. It is not a production topology: there is no
+# standby, no WAL archiving, no TLS and the credentials are fixed and public.
+# Production deployment is described in docs/08-backup-and-recovery.md and
+# docs/03-system-architecture.md §3.
+#
+#   docker compose up -d
+#   npm run db:migrate
+#   npm run db:seed
+#
+# No Docker available? The schema can still be verified without any server:
+#   npm run db:verify
+# runs the whole migration set and the safety-invariant probes against PGlite
+# (PostgreSQL compiled to WebAssembly).
+# =============================================================================
+
+name: haemos
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: haemos-postgres
+    restart: unless-stopped
+    environment:
+      # Development only. Production secrets are injected at runtime.
+      POSTGRES_USER: haemos_migrator
+      POSTGRES_PASSWORD: haemos_dev_only
+      POSTGRES_DB: haemos
+      # Deterministic collation: a collation change between environments can
+      # silently alter index ordering and uniqueness comparisons.
+      POSTGRES_INITDB_ARGS: '--encoding=UTF8 --locale=C'
+    command:
+      - postgres
+      # Enough logging to see what the application actually sends.
+      - -c
+      - log_statement=ddl
+      - -c
+      - log_min_duration_statement=250
+      - -c
+      - max_connections=100
+      # Row-level security is central to this schema; make sure a development
+      # database behaves like production for the owner too.
+      - -c
+      - shared_preload_libraries=pg_stat_statements
+    ports:
+      - '5432:5432'
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+      - ./infra/postgres/init:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U haemos_migrator -d haemos']
+      interval: 5s
+      timeout: 5s
+      retries: 12
+
+  redis:
+    image: redis:7-alpine
+    container_name: haemos-redis
+    restart: unless-stopped
+    # AOF on: the outbox worker's locks and the rate limiter tolerate loss, but
+    # losing a queued notification silently is the kind of thing that is only
+    # noticed when someone asks why they were not told.
+    command: ['redis-server', '--appendonly', 'yes']
+    ports:
+      - '6379:6379'
+    volumes:
+      - redis-data:/data
+    healthcheck:
+      test: ['CMD', 'redis-cli', 'ping']
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  minio:
+    image: minio/minio:latest
+    container_name: haemos-minio
+    restart: unless-stopped
+    environment:
+      MINIO_ROOT_USER: haemos_dev
+      MINIO_ROOT_PASSWORD: haemos_dev_only
+    command: ['server', '/data', '--console-address', ':9001']
+    ports:
+      - '9000:9000'
+      - '9001:9001'
+    volumes:
+      - minio-data:/data
+    healthcheck:
+      test: ['CMD', 'mc', 'ready', 'local']
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  mailpit:
+    image: axllent/mailpit:latest
+    container_name: haemos-mailpit
+    restart: unless-stopped
+    # Catches outbound mail instead of sending it. A development run must not be
+    # able to email a real hospital.
+    ports:
+      - '1025:1025' # SMTP
+      - '8025:8025' # web UI
+    environment:
+      MP_MAX_MESSAGES: 500
+
+  clamav:
+    image: clamav/clamav:stable
+    container_name: haemos-clamav
+    restart: unless-stopped
+    # Uploaded documents are scanned before they become downloadable. Optional
+    # in development: start with `docker compose up -d clamav` when testing the
+    # upload path.
+    profiles: ['scanning']
+    ports:
+      - '3310:3310'
+    volumes:
+      - clamav-data:/var/lib/clamav
+
+volumes:
+  postgres-data:
+  redis-data:
+  minio-data:
+  clamav-data:

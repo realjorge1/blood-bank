@@ -1,0 +1,45 @@
+# Normalise all text to LF in the repository and in the working copy.
+#
+# This is not cosmetic. The migration runner computes a SHA-256 checksum over
+# each migration file and refuses to proceed if an already-applied migration's
+# checksum has changed. If Windows checked out CRLF and Linux checked out LF,
+# the same migration would hash differently on the two platforms and the runner
+# would report a non-existent divergence — on a developer machine it is
+# confusing, in a deployment pipeline it is a blocked release.
+#
+# `eol=lf` rather than bare `text=auto` so the working copy is LF everywhere,
+# not just the committed blob.
+* text=auto eol=lf
+
+# Explicit for the files where it matters most.
+*.sql   text eol=lf
+*.ts    text eol=lf
+*.tsx   text eol=lf
+*.js    text eol=lf
+*.mjs   text eol=lf
+*.json  text eol=lf
+*.md    text eol=lf
+*.css   text eol=lf
+*.html  text eol=lf
+*.yml   text eol=lf
+*.yaml  text eol=lf
+
+# Shell scripts must be LF or they will not execute.
+*.sh    text eol=lf
+
+# Binary: never touch.
+*.png   binary
+*.jpg   binary
+*.jpeg  binary
+*.webp  binary
+*.pdf   binary
+*.ico   binary
+*.woff  binary
+*.woff2 binary
+
+# Lockfile: large, generated, and not worth reviewing line by line.
+package-lock.json -diff linguist-generated=true
+
+# Migrations are append-only history. Flagging them here makes an attempted
+# edit visible in review rather than buried in a diff.
+apps/api/src/db/migrations/*.sql linguist-language=SQL

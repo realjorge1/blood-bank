@@ -1,0 +1,131 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+# Cancel superseded runs on the same branch: a stale CI result on a moving
+# branch is worse than no result, because people merge on it.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    name: Verify
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+
+      - name: Install
+        run: npm ci
+
+      - name: Format check
+        run: npm run format:check
+
+      # Contracts must be built first: the API and both frontends resolve
+      # @haemos/contracts to its emitted output.
+      - name: Build shared contracts
+        run: npm run build --workspace @haemos/contracts
+
+      - name: Typecheck
+        run: npm run typecheck
+
+      - name: Lint
+        run: npm run lint
+
+      # Includes the schema invariant suite: applies all migrations to a real
+      # PostgreSQL engine (PGlite) and attempts to violate every safety
+      # invariant. This is the release blocker described in
+      # docs/03-system-architecture.md §12.
+      - name: Test
+        run: npm test
+
+      - name: Build
+        run: npm run build
+
+  schema:
+    name: Schema against PostgreSQL 16
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    # The test suite verifies the schema against PGlite, which is the same
+    # PostgreSQL source compiled to WebAssembly. This job additionally runs the
+    # migrations against a REAL PostgreSQL 16 server, because PGlite is a
+    # single-process build and a few behaviours (connection-level roles,
+    # concurrent transactions, advisory locks) only appear on the real server.
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: haemos_migrator
+          POSTGRES_PASSWORD: ci_only
+          POSTGRES_DB: haemos
+          POSTGRES_INITDB_ARGS: '--encoding=UTF8 --locale=C'
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U haemos_migrator -d haemos"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 12
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+
+      - run: npm ci
+
+      - name: Apply migrations to a real server
+        env:
+          DATABASE_MIGRATION_URL: postgres://haemos_migrator:ci_only@localhost:5432/haemos
+        run: npm run db:migrate
+
+      - name: Re-apply migrations (must be idempotent and checksum-stable)
+        env:
+          DATABASE_MIGRATION_URL: postgres://haemos_migrator:ci_only@localhost:5432/haemos
+        run: npm run db:migrate
+
+  audit:
+    name: Dependency audit
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+
+      - run: npm ci
+
+      # NFR-14: the build fails on a known high or critical vulnerability.
+      - name: Audit
+        run: npm audit --audit-level=high
+
+      # A committed secret must be rotated, not merely reverted, so catching it
+      # before it lands is the only cheap moment.
+      - name: Check for committed environment files
+        run: |
+          if git ls-files | grep -E '^\.env($|\.)' | grep -v '^\.env\.example$'; then
+            echo "::error::an environment file is tracked in git"
+            exit 1
+          fi
+          echo "no environment files tracked"
