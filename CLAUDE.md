@@ -120,6 +120,15 @@ apps/api/src/plugins/authorization.ts   deny-by-default route registration
 
 - `apps/api/src/index.ts` wires a token verifier that **throws**. Authentication
   fails closed until module M1. A stub that accepted tokens would be worse.
+- **Development identity stub (`DEV_AUTH_STUB=true`).** Login is being built
+  last, so development runs act as a seeded user per request instead of
+  presenting a credential. It is a stub, not a bypass: the request context,
+  `authorize()` and RLS scoping all still run, and `X-Dev-Role` switches role so
+  a 403 in development is a real 403. It cannot be enabled in production —
+  config refuses to parse, the plugin refuses to register, and `server.ts`
+  checks again. Do not loosen any of those three, and do not grant the stub a
+  wildcard permission set; the whole point is that module work is built against
+  real permission behaviour. See `apps/api/src/dev/dev-authentication.ts`.
 - The MOD 37-2 check character is unvalidated against ICCBBA's test vectors
   (not public). Noted in the code and as OD-02.
 - No operational module exists yet. That is the expected end state of Section 1.

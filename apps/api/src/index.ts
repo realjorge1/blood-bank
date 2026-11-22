@@ -14,12 +14,27 @@ import { loadConfig } from './config/env.js';
 import { buildServer } from './server.js';
 import { closePool, getPool } from './db/client.js';
 import { AuthenticationError } from './core/errors.js';
+import { createDevUserResolver } from './dev/dev-authentication.js';
 
 const SHUTDOWN_TIMEOUT_MS = 15_000;
 
 async function main(): Promise<void> {
   const config = loadConfig();
   const pool = getPool(config);
+
+  // Development identity stub. Resolves a seeded development user per request
+  // instead of verifying a credential, so UI and module work can proceed before
+  // module M1 exists. Config and plugin both refuse this in production.
+  const devAuth = config.DEV_AUTH_STUB
+    ? {
+        resolveUser: createDevUserResolver({
+          // The cast is confined to this adapter: `pg` types rows as `any`,
+          // and the resolver declares the shape it actually reads.
+          query: <T extends Record<string, unknown>>(sql: string, params?: unknown[]) =>
+            pool.query(sql, params).then((result) => ({ rows: result.rows as T[] })),
+        }).resolveUser,
+      }
+    : undefined;
 
   const app = await buildServer({
     config,
@@ -35,6 +50,7 @@ async function main(): Promise<void> {
       },
       loadSession: () => Promise.resolve(null),
     },
+    ...(devAuth !== undefined ? { devAuth } : {}),
     health: {
       pingDatabase: async () => {
         await pool.query('SELECT 1');
@@ -50,6 +66,17 @@ async function main(): Promise<void> {
     { port: config.PORT, host: config.HOST, env: config.NODE_ENV },
     'haemos api listening',
   );
+
+  // Loud on every boot. An authentication stub that nobody notices is running
+  // is how one ends up somewhere it should not be.
+  if (config.DEV_AUTH_STUB) {
+    app.log.warn(
+      { devRole: config.DEV_AUTH_ROLE },
+      'AUTHENTICATION STUB ACTIVE — credentials are NOT verified. ' +
+        'Every request acts as a seeded development user. ' +
+        'Switch roles with the X-Dev-Role header. Never enable this in production.',
+    );
+  }
 
   let shuttingDown = false;
 

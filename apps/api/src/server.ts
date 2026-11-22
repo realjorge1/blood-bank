@@ -13,7 +13,7 @@
  * (RBAC §8, layer 2).
  */
 
-import Fastify from 'fastify';
+import Fastify, { type FastifyInstance } from 'fastify';
 import cors from '@fastify/cors';
 import helmet from '@fastify/helmet';
 import rateLimit from '@fastify/rate-limit';
@@ -25,12 +25,23 @@ import { errorHandlerPlugin } from './plugins/error-handler.js';
 import { requestContextPlugin } from './plugins/request-context.js';
 import { authorizationPlugin } from './plugins/authorization.js';
 import { authenticationPlugin, type AuthenticationDeps } from './plugins/authentication.js';
+import { devAuthenticationPlugin, type DevUser } from './dev/dev-authentication.js';
 import { healthRoutes, type HealthDeps } from './modules/health/routes.js';
 
 export interface BuildServerDeps {
   readonly config: AppConfig;
   readonly auth: AuthenticationDeps;
   readonly health: HealthDeps;
+  /**
+   * Supplied only when `config.DEV_AUTH_STUB` is set. Resolves a seeded
+   * development user for a role key. See dev/dev-authentication.ts.
+   */
+  readonly devAuth?: {
+    readonly resolveUser: (
+      roleKey: string,
+      audience: 'internal' | 'hospital',
+    ) => Promise<DevUser | null>;
+  };
 }
 
 /**
@@ -46,6 +57,42 @@ export async function buildServer(deps: BuildServerDeps) {
   // Fails fast on a bad edit to the role catalogue: a hospital role granted a
   // permission outside the portal envelope prevents boot (RBAC §8).
   validateRoleCatalogue();
+
+  // Barrier 3 for the development identity stub. The config guard already
+  // refuses to parse a production environment with it set, and the plugin
+  // throws on registration; this is the third independent check, because the
+  // failure mode is "anyone on the network can issue blood units".
+  if (config.DEV_AUTH_STUB && config.isProduction) {
+    throw new Error('DEV_AUTH_STUB must never be enabled in production');
+  }
+
+  if (config.DEV_AUTH_STUB && deps.devAuth === undefined) {
+    throw new Error('DEV_AUTH_STUB is set but no devAuth resolver was supplied to buildServer');
+  }
+
+  /**
+   * Picks the authentication plugin for a route scope.
+   *
+   * The real authentication path deliberately contains NO development
+   * branches: the choice is made here, once, at wiring time. That keeps the
+   * production credential check free of `if (devMode)` conditions, which is
+   * exactly the kind of branch that survives into production by accident.
+   */
+  const registerAuth = async (
+    scope: FastifyInstance,
+    audience: 'internal' | 'hospital',
+  ): Promise<void> => {
+    if (config.DEV_AUTH_STUB && deps.devAuth !== undefined) {
+      await scope.register(devAuthenticationPlugin, {
+        audience,
+        defaultRoleKey: config.DEV_AUTH_ROLE,
+        resolveUser: deps.devAuth.resolveUser,
+        nodeEnv: config.NODE_ENV,
+      });
+      return;
+    }
+    await scope.register(authenticationPlugin, { deps: deps.auth, audience });
+  };
 
   const app = Fastify({
     loggerInstance: createLogger({
@@ -147,7 +194,7 @@ export async function buildServer(deps: BuildServerDeps) {
   // Internal: staff. LAN-restricted at the edge in deployment.
   await app.register(
     async (internal) => {
-      await internal.register(authenticationPlugin, { deps: deps.auth, audience: 'internal' });
+      await registerAuth(internal, 'internal');
       await internal.register(healthRoutes(deps.health));
       // Section 2 modules register here: donors, donations, units, inventory,
       // requests, compatibility, reservations, issuance, audit, reports.
@@ -159,7 +206,7 @@ export async function buildServer(deps: BuildServerDeps) {
   // its own authentication instance bound to the hospital audience.
   await app.register(
     async (portal) => {
-      await portal.register(authenticationPlugin, { deps: deps.auth, audience: 'hospital' });
+      await registerAuth(portal, 'hospital');
       await portal.register(rateLimit, {
         max: 120,
         timeWindow: '1 minute',

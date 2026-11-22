@@ -4,3 +4,4 @@ build/
 coverage/
 package-lock.json
 *.sql
+.env.example

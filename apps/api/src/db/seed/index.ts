@@ -23,6 +23,8 @@ export interface SeedOptions {
   readonly databaseUrl: string;
   /** Also seed a starter facility with catalogues. */
   readonly withFacility?: { code: string; name: string; dinPrefix: string };
+  /** Also seed one development user per role, for DEV_AUTH_STUB. Never in production. */
+  readonly withDevUsers?: boolean;
   readonly log?: (message: string) => void;
 }
 
@@ -44,6 +46,14 @@ export interface SeedClient {
 
 export interface SeedWithOptions {
   readonly withFacility?: { code: string; name: string; dinPrefix: string };
+  /**
+   * Seed one development user per role, for use with DEV_AUTH_STUB.
+   *
+   * Off by default and refused in production. These are NOT clinical records —
+   * they are staff accounts with no password, usable only through the
+   * development identity stub.
+   */
+  readonly withDevUsers?: boolean;
   readonly log?: (message: string) => void;
 }
 
@@ -60,6 +70,10 @@ export async function seedWith(client: SeedClient, options: SeedWithOptions = {}
   if (options.withFacility !== undefined) {
     await seedFacility(client, options.withFacility, log);
   }
+
+  if (options.withDevUsers === true) {
+    await seedDevUsers(client, log);
+  }
 }
 
 export async function seed(options: SeedOptions): Promise<void> {
@@ -74,6 +88,7 @@ export async function seed(options: SeedOptions): Promise<void> {
 
     await seedWith(client, {
       ...(options.withFacility !== undefined ? { withFacility: options.withFacility } : {}),
+      ...(options.withDevUsers !== undefined ? { withDevUsers: options.withDevUsers } : {}),
       log,
     });
 
@@ -587,6 +602,122 @@ async function seedFacility(
   log('      and the national standard before go-live (OD-04, OD-05).');
 }
 
+/**
+ * Development users — one per role, for use with DEV_AUTH_STUB.
+ *
+ * Deliberate properties:
+ *
+ *  - `password_hash` is a SENTINEL that is not a valid Argon2 PHC string, so
+ *    verification against it can never succeed and these accounts can never
+ *    authenticate through the real login path. They exist only for the
+ *    development identity stub; remove the stub and they become inert.
+ *
+ *    (A NULL hash would be the obvious choice, but
+ *    `users_active_human_has_password` requires an active human account to have
+ *    one — correctly, since an active account that cannot authenticate is
+ *    usually a bug. The sentinel satisfies the constraint without creating a
+ *    usable credential, and `dev-auth-integration.test.ts` proves Argon2
+ *    rejects it.)
+ *  - The email domain is `haemos.invalid` — reserved by RFC 2606, so it can
+ *    never resolve and a stray notification cannot reach a real mailbox.
+ *  - `display_name` is prefixed `DEV` so these accounts are obvious in any
+ *    audit view, pick list or report.
+ *  - One user per role, each with a DISTINCT id, which is what makes
+ *    separation-of-duties testable: act as `lab_scientist` to record a result,
+ *    then as `bb_admin` to verify it, and SOD-1 is genuinely satisfied rather
+ *    than bypassed.
+ *
+ * These are not clinical records. No donor, donation, unit, patient or request
+ * is created here, and `seed.test.ts` asserts those tables stay empty.
+ */
+async function seedDevUsers(client: SeedClient, log: (m: string) => void): Promise<void> {
+  if (process.env['NODE_ENV'] === 'production') {
+    throw new Error(
+      'refusing to seed development users in production: these accounts exist only for the authentication stub',
+    );
+  }
+
+  const facility = await client.query<{ id: string }>(
+    `SELECT id FROM facilities ORDER BY created_at LIMIT 1`,
+  );
+  const facilityId = facility.rows[0]?.id;
+
+  if (facilityId === undefined) {
+    throw new Error('seed a facility before seeding development users');
+  }
+
+  // A hospital for the portal-side development users.
+  const hospital = await client.query<{ id: string }>(
+    `INSERT INTO hospitals
+       (facility_id, code, name, status, approved_at, approved_by, max_portal_users)
+     VALUES ($1, 'DEVHOSP', 'DEV Example Hospital', 'pending', NULL, NULL, 25)
+     ON CONFLICT (facility_id, code) DO UPDATE SET name = EXCLUDED.name
+     RETURNING id`,
+    [facilityId],
+  );
+  const hospitalId = hospital.rows[0]?.id;
+  if (hospitalId === undefined) throw new Error('failed to upsert the development hospital');
+
+  let created = 0;
+
+  for (const role of ROLES) {
+    // Deliberately NOT a valid Argon2 PHC string ('$argon2id$v=19$...'), so
+    // argon2.verify() can never return true for it.
+    const unusablePasswordHash = '!NO-LOGIN!development-stub-account-cannot-authenticate';
+    const isHospitalRole = role.audience === 'hospital';
+    const email = `dev.${role.key}@haemos.invalid`;
+
+    const user = await client.query<{ id: string }>(
+      `INSERT INTO users
+         (principal_kind, audience, status, email, display_name,
+          given_name_enc, family_name_enc,
+          hospital_id, primary_facility_id,
+          mfa_required, password_hash)
+       VALUES ('human', $1::user_audience, 'active', $2, $3,
+               '\\x00'::bytea, '\\x00'::bytea,
+               $4, $5,
+               false, $6)
+       ON CONFLICT (lower(email), audience) DO UPDATE SET display_name = EXCLUDED.display_name
+       RETURNING id`,
+      [
+        role.audience,
+        email,
+        `DEV ${role.name}`,
+        isHospitalRole ? hospitalId : null,
+        isHospitalRole ? null : facilityId,
+        unusablePasswordHash,
+      ],
+    );
+
+    const userId = user.rows[0]?.id;
+    if (userId === undefined) continue;
+
+    const roleRow = await client.query<{ id: string }>(`SELECT id FROM roles WHERE key = $1`, [
+      role.key,
+    ]);
+    const roleId = roleRow.rows[0]?.id;
+    if (roleId === undefined) continue;
+
+    // Global roles must NOT be facility-scoped; the enforce_role_scope trigger
+    // rejects the wrong combination, which is the behaviour we want to respect
+    // rather than work around.
+    await client.query(
+      `INSERT INTO user_role_assignments (user_id, role_id, facility_id, grant_reason)
+       VALUES ($1, $2, $3, 'development identity stub')
+       ON CONFLICT DO NOTHING`,
+      [userId, roleId, role.isGlobal ? null : facilityId],
+    );
+
+    created += 1;
+  }
+
+  log(
+    `development users: ${String(created)} created (one per role), ` +
+      'passwords set to a sentinel that cannot authenticate',
+  );
+  log('  act as a role with the X-Dev-Role header, e.g. X-Dev-Role: issuing_officer');
+}
+
 // --- CLI -------------------------------------------------------------------
 
 if (isMainModule(import.meta.url)) {
@@ -602,7 +733,9 @@ if (isMainModule(import.meta.url)) {
       ? {}
       : { withFacility: { code: 'KBB01', name: 'Central Blood Bank', dinPrefix: 'K0001' } };
 
-    await seed({ databaseUrl, ...starterFacility });
+    const devUsers = process.argv.includes('--dev-users') ? { withDevUsers: true } : {};
+
+    await seed({ databaseUrl, ...starterFacility, ...devUsers });
   } catch (error) {
     process.stderr.write(`${error instanceof Error ? error.message : String(error)}\n`);
     process.exit(1);

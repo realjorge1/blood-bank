@@ -150,9 +150,38 @@ const EnvSchema = z
     DEFAULT_RESERVATION_TTL_MINUTES: z.coerce.number().int().min(15).max(10080).default(1440),
     EXPIRY_SWEEP_INTERVAL_SECONDS: z.coerce.number().int().min(30).default(300),
     OTEL_EXPORTER_OTLP_ENDPOINT: z.string().url().optional(),
+
+    // --- Development identity stub ----------------------------------------
+    // Replaces token verification with a seeded development user so that UI and
+    // module work can proceed before module M1 (Identity & Access) exists.
+    //
+    // It is NOT an authentication bypass. Every request still builds a full
+    // RequestContext, still passes through authorize(), and still sets the
+    // row-level-security session variables. Only the *credential check* is
+    // stubbed. See apps/api/src/dev/dev-authentication.ts.
+    //
+    // Cannot be enabled in production: the guard below makes the process refuse
+    // to start, and the plugin itself throws on registration.
+    DEV_AUTH_STUB: envBoolean(false),
+    // Which seeded development user to act as by default. Overridable per
+    // request with the X-Dev-Role header, which is how the permission matrix
+    // gets exercised without a login screen.
+    DEV_AUTH_ROLE: z.string().default('bb_admin'),
   })
   .superRefine((env, ctx) => {
     if (env.NODE_ENV !== 'production') return;
+
+    // The most important guard in this file. An authentication stub reaching
+    // production would mean anyone on the network can issue blood units.
+    if (env.DEV_AUTH_STUB) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ['DEV_AUTH_STUB'],
+        message:
+          'the development identity stub can never be enabled in production — ' +
+          'it replaces credential verification. Remove DEV_AUTH_STUB from the environment.',
+      });
+    }
 
     // Production-only guards. These are the mistakes that actually happen.
     if (env.HOST === '127.0.0.1') {
