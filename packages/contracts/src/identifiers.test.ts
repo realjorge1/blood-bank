@@ -108,6 +108,38 @@ describe('identifier formatting', () => {
     expect(hasValidMod37CheckCharacter(din)).toBe(true);
   });
 
+  // MOD 37-2's alphabet is 0-9, A-Z and '*', so about one DIN in 37 has '*'
+  // as its check character. The pattern once allowed only [0-9A-Z] there, and
+  // the generator produced DINs its own pattern — and the database — refused.
+  it('formats a DIN whose check character is *, and its own pattern accepts it', () => {
+    const din = formatDin('K0001', 2026, 389);
+    expect(din).toBe('K000126000389*');
+    expect(IDENTIFIER_PATTERNS.donation.test(din)).toBe(true);
+    expect(hasValidMod37CheckCharacter(din)).toBe(true);
+    expect(IDENTIFIER_PATTERNS.unit.test(formatUnitNumber(din, 'RBCLR'))).toBe(true);
+    expect(IDENTIFIER_PATTERNS.unit.test(formatUnitNumber(din, 'RBCLR', 'A1'))).toBe(true);
+  });
+
+  it('never generates a DIN or unit number that its own pattern refuses', () => {
+    // Exhaustive over a range wide enough to hit every check character
+    // several times: the generator and the pattern cannot disagree.
+    const seen = new Set<string>();
+    for (let serial = 1; serial <= 2000; serial++) {
+      const din = formatDin('K0001', 2026, serial);
+      seen.add(din.slice(-1));
+      expect(IDENTIFIER_PATTERNS.donation.test(din)).toBe(true);
+      expect(IDENTIFIER_PATTERNS.unit.test(formatUnitNumber(din, 'RBCLR'))).toBe(true);
+    }
+    expect(seen.size).toBe(37);
+  });
+
+  it('refuses * anywhere but the check position', () => {
+    expect(IDENTIFIER_PATTERNS.donation.test('K00012600*389*')).toBe(false);
+    expect(IDENTIFIER_PATTERNS.donation.test('K000*26000389*')).toBe(false);
+    expect(IDENTIFIER_PATTERNS.unit.test('K000126000389*-RBC*R')).toBe(false);
+    expect(IDENTIFIER_PATTERNS.unit.test('K000126000389*-RBCLR-A*')).toBe(false);
+  });
+
   it('formats a unit number from a DIN and product code', () => {
     const din = formatDin('K0001', 2026, 19);
     const unit = formatUnitNumber(din, 'RBCLR');
@@ -216,6 +248,13 @@ describe('validateScan — FR-BAR-04', () => {
   it('accepts the expected type', () => {
     const result = validateScan(`${din}-RBCLR`, 'unit');
     expect(result.ok).toBe(true);
+  });
+
+  it('accepts a unit whose DIN check character is *, and parses the DIN out whole', () => {
+    const starred = formatDin('K0001', 2026, 389);
+    const result = validateScan(`${starred}-RBCLR`, 'unit');
+    expect(result.ok).toBe(true);
+    if (result.ok) expect(result.parsed.din).toBe(starred);
   });
 
   it('rejects a donor card scanned into a unit field', () => {

@@ -34,7 +34,7 @@ Three policy layers:
 | ------------------ | --------------- | -------------------------------------------------------------- |
 | Facility           | permissive      | A row is visible when `facility_id` matches                    |
 | Hospital isolation | **restrictive** | A hospital principal sees only its own `hospital_id`           |
-| Hospital denial    | **restrictive** | A hospital principal sees nothing at all in 26 internal tables |
+| Hospital denial    | **restrictive** | A hospital principal sees nothing at all in 28 internal tables |
 
 The hospital layers are restrictive rather than permissive, and that detail is
 load-bearing: PostgreSQL combines permissive policies with `OR`, which would

@@ -194,6 +194,10 @@ describe('RBAC §8 — the hospital portal envelope', () => {
   it('gives no hospital role any unit, inventory or testing permission', () => {
     const forbiddenPrefixes = [
       'unit:',
+      // Which blood services this facility buys from, and on what despatch
+      // note a given unit arrived, are internal. The database agrees: both
+      // tables carry a hospital-denial policy (migration 0011).
+      'supplier:',
       'inventory:',
       'temperature:',
       'test:',

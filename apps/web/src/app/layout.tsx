@@ -1,0 +1,105 @@
+import type { Metadata } from 'next';
+import { cookies } from 'next/headers';
+import { Geist, Geist_Mono } from 'next/font/google';
+
+import { IdentityBand } from '@/components/dev/identity-band';
+import { ScanFab, ScanFinderProvider } from '@/components/domain/scan-finder';
+import { AppShell, type ShellNav } from '@/components/shell/app-shell';
+import { SIDEBAR_COOKIE } from '@/components/shell/sections';
+import KineticGrid from '@/components/ui/kinetic-grid';
+import { devRole } from '@/lib/data/api';
+import { type Me, me, overview, stockLevels } from '@/lib/data/gateway';
+import { formatInstant } from '@/lib/format';
+
+import './globals.css';
+
+const geistSans = Geist({
+  variable: '--font-geist-sans',
+  subsets: ['latin'],
+});
+
+const geistMono = Geist_Mono({
+  variable: '--font-geist-mono',
+  subsets: ['latin'],
+});
+
+export const metadata: Metadata = {
+  title: 'Haemos — Blood Banking Management',
+  description:
+    'Donor, donation, laboratory, inventory and cold-chain management for a blood bank, with a release gate that refuses by default.',
+};
+
+/**
+ * The sidebar's counts, from the live stock position.
+ *
+ * A failure here — the API not running, or a role that cannot read stock —
+ * degrades to a sidebar without numbers rather than taking the whole app
+ * down: the counts are wayfinding, and the screen underneath reads its own
+ * data and reports its own failure through `error.tsx`, in words.
+ *
+ * Requests carries no count: request and issue arrive with M6, and a zero
+ * there would claim something the system cannot yet know.
+ */
+async function loadShellNav(): Promise<ShellNav> {
+  try {
+    const [summary, levels] = await Promise.all([overview(), stockLevels()]);
+    return {
+      counts: {
+        '/lab': { value: summary.unitsQuarantined, describes: 'units in quarantine' },
+        '/inventory': { value: summary.unitsAvailable, describes: 'units available' },
+        '/cold-chain': { value: summary.openExcursions, describes: 'open excursions' },
+      },
+      groups: levels.map((l) => ({ group: l.group, available: l.available, minimum: l.minimum })),
+      asOf: formatInstant(summary.now),
+    };
+  } catch {
+    return { counts: {}, groups: [], asOf: null };
+  }
+}
+
+async function whoAmI(): Promise<Me | null> {
+  try {
+    return await me();
+  } catch {
+    return null;
+  }
+}
+
+export default async function RootLayout({
+  children,
+}: Readonly<{
+  children: React.ReactNode;
+}>) {
+  const [nav, cookieStore, identity, role] = await Promise.all([
+    loadShellNav(),
+    cookies(),
+    whoAmI(),
+    devRole(),
+  ]);
+  // Collapsed to the icon rail unless the reader chose otherwise.
+  const sidebarExpanded = cookieStore.get(SIDEBAR_COOKIE)?.value === 'expanded';
+
+  return (
+    <html lang="en">
+      <body className={`${geistSans.variable} ${geistMono.variable} antialiased`}>
+        <KineticGrid globalColor="graphite">
+          <ScanFinderProvider>
+            {/* Who the app is acting as, on every screen, while login does
+                not exist. Not a login: the API refuses its identity stub in
+                production, and authorises every act as the role shown. */}
+            <IdentityBand
+              displayName={identity?.displayName ?? null}
+              roleKey={role}
+              facility={identity?.facility?.name ?? null}
+            />
+
+            <AppShell nav={nav} initiallyExpanded={sidebarExpanded}>
+              {children}
+            </AppShell>
+            <ScanFab />
+          </ScanFinderProvider>
+        </KineticGrid>
+      </body>
+    </html>
+  );
+}

@@ -1,0 +1,7 @@
+.next/
+next-env.d.ts
+
+# The browser walk-through: its own build directory, and Playwright output
+.next-e2e/
+test-results/
+playwright-report/

@@ -14,7 +14,7 @@
  *     from session variables. With no context, every facility-scoped query
  *     returns zero rows.
  *   - Separation of duties compares actor identities. With no actor, SOD-1
- *     through SOD-9 cannot be evaluated.
+ *     through SOD-10 cannot be evaluated.
  *   - `audit_logs.actor_user_id` is a foreign key to a real user, and
  *     `audit_logs_actor_present` requires it unless the entry is
  *     system-generated. With no actor, no audit entry can be written, so no
@@ -77,8 +77,13 @@ export interface DevAuthenticationOptions {
   readonly nodeEnv: string;
 }
 
-/** Fixed session id for the stub, so audit entries correlate recognisably. */
-const DEV_SESSION_ID = '00000000-0000-4000-8000-00000000dev1';
+/**
+ * Fixed session id for the stub, so audit entries correlate recognisably.
+ * It must be a valid UUID: it is written to audit_logs.session_id. The first
+ * value, ending "dev1", was not ("v" is not hex) and went unnoticed until the
+ * first audited write.
+ */
+const DEV_SESSION_ID = '00000000-0000-4000-8000-000000000de5';
 
 export const devAuthenticationPlugin = fp<DevAuthenticationOptions>(
   (app: FastifyInstance, options: DevAuthenticationOptions, done: (error?: Error) => void) => {

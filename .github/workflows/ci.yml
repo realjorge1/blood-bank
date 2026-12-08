@@ -101,6 +101,53 @@ jobs:
           DATABASE_MIGRATION_URL: postgres://haemos_migrator:ci_only@localhost:5432/haemos
         run: npm run db:migrate
 
+      # Two connections at once, which PGlite cannot give: a placement and an
+      # out-of-range reading on the same fridge must wait for each other, so
+      # no bag lands in an excursion unrecorded (migrations 0014 and 0015).
+      # The test creates, migrates and drops its own database on this server.
+      - name: Exposure under contention (real PostgreSQL, two connections)
+        env:
+          HAEMOS_CONTENTION_DATABASE_URL: postgres://haemos_migrator:ci_only@localhost:5432/haemos
+        run: npm run test:contention --workspace @haemos/api
+
+  # The walk-through in a real browser: donor to released unit, an excursion,
+  # and a stock count, each act made by the role that may make it. It starts
+  # its own throwaway API and web server (apps/web/playwright.config.ts).
+  e2e:
+    name: Browser walk-through
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+
+      - run: npm ci
+
+      - name: Build shared contracts
+        run: npm run build --workspace @haemos/contracts
+
+      - name: Install Chromium
+        run: npx playwright install --with-deps chromium
+        working-directory: apps/web
+
+      - name: Walk through
+        run: npm run e2e --workspace @haemos/web
+
+      - name: Keep the trace of a failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: e2e-results
+          path: |
+            apps/web/test-results
+            apps/web/playwright-report
+          retention-days: 7
+
   audit:
     name: Dependency audit
     runs-on: ubuntu-latest

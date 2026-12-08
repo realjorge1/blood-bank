@@ -22,6 +22,10 @@ export default tseslint.config(
       '**/build/**',
       '**/coverage/**',
       '**/node_modules/**',
+      '**/.next/**',
+      '**/.next-e2e/**',
+      '**/test-results/**',
+      '**/playwright-report/**',
       '**/*.d.ts',
       'apps/api/src/db/migrations/**',
     ],
@@ -94,7 +98,14 @@ export default tseslint.config(
         {
           patterns: [
             {
-              group: ['pg', 'drizzle-orm', '*/repository', '*/repository.js', 'node:fs', 'node:net'],
+              group: [
+                'pg',
+                'drizzle-orm',
+                '*/repository',
+                '*/repository.js',
+                'node:fs',
+                'node:net',
+              ],
               message:
                 'The domain layer is pure: no I/O. It takes data in and returns decisions out, which is what makes every safety invariant testable without a database (architecture §4.1).',
             },
@@ -104,18 +115,23 @@ export default tseslint.config(
     },
   },
 
-  // --- The hospital portal must not import internal code ----------------
+  // --- The web app's domain layer must stay pure ------------------------
+  // Same rule as the API's domain layer, for the same reason: these modules
+  // hold the release gate, the issue gate, compatibility and eligibility, and
+  // they are testable without a browser, a server or a clock precisely because
+  // they take data in and return decisions out. A React import here would be
+  // the first step to a gate that can only be evaluated by rendering it.
   {
-    files: ['apps/web-hospital/**/*.{ts,tsx}'],
+    files: ['apps/web/src/lib/domain/**/*.ts'],
     rules: {
       'no-restricted-imports': [
         'error',
         {
           patterns: [
             {
-              group: ['**/web-internal/**', '@haemos/web-internal*'],
+              group: ['react', 'react-dom', 'next', 'next/*', '*/data/*', '@/lib/data/*'],
               message:
-                'The hospital portal must not ship a single byte of internal code. Share through @haemos/contracts only (architecture §5.1).',
+                'The domain layer is pure: no I/O, no React, no clock. It takes data in and returns decisions out, which is what makes every safety invariant testable without a database (architecture §4.1). Thread `now` in as an argument instead of reading it.',
             },
           ],
         },
@@ -125,7 +141,7 @@ export default tseslint.config(
 
   // --- Tests may be looser ---------------------------------------------
   {
-    files: ['**/*.test.ts', '**/*.test.tsx', '**/tests/**/*.ts'],
+    files: ['**/*.test.ts', '**/*.test.tsx', '**/tests/**/*.ts', '**/e2e/**/*.ts'],
     rules: {
       '@typescript-eslint/no-unsafe-assignment': 'off',
       '@typescript-eslint/no-unsafe-member-access': 'off',
@@ -140,7 +156,7 @@ export default tseslint.config(
   // a later `rules` object replaces the spread one wholesale, which would
   // leave the type-aware rules enabled on files that have no program.
   {
-    files: ['**/*.config.{js,ts}', 'scripts/**/*.mjs', 'eslint.config.js'],
+    files: ['**/*.config.{js,mjs,ts}', 'scripts/**/*.mjs', '**/e2e/**/*.mjs', 'eslint.config.js'],
     ...tseslint.configs.disableTypeChecked,
     languageOptions: {
       ...tseslint.configs.disableTypeChecked.languageOptions,

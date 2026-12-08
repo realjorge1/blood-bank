@@ -23,6 +23,18 @@ export const UNIT_STATUSES = [
   'recalled',
 ] as const;
 
+/**
+ * How a unit entered this facility's custody.
+ *
+ * `in_house` units were collected here and carry a donation; `external` units
+ * were received from a registered supplier that performed and released the
+ * testing. The two take DIFFERENT release gates — see
+ * `app.unit_release_blockers` in migration 0011 and ADR-0009 — so this is not
+ * a reporting label. Nothing may branch on the absence of a donation link;
+ * branch on this.
+ */
+export const UNIT_ORIGINS = ['in_house', 'external'] as const;
+
 export const DONATION_KINDS = [
   'whole_blood',
   'apheresis_platelet',
@@ -125,6 +137,7 @@ export const USER_AUDIENCES = ['internal', 'hospital'] as const;
 export const AboGroupSchema = z.enum(ABO_GROUPS);
 export const RhFactorSchema = z.enum(RH_FACTORS);
 export const UnitStatusSchema = z.enum(UNIT_STATUSES);
+export const UnitOriginSchema = z.enum(UNIT_ORIGINS);
 export const DonationKindSchema = z.enum(DONATION_KINDS);
 export const DonationStatusSchema = z.enum(DONATION_STATUSES);
 export const ComponentClassSchema = z.enum(COMPONENT_CLASSES);
@@ -141,6 +154,7 @@ export const UserAudienceSchema = z.enum(USER_AUDIENCES);
 export type AboGroup = z.infer<typeof AboGroupSchema>;
 export type RhFactor = z.infer<typeof RhFactorSchema>;
 export type UnitStatus = z.infer<typeof UnitStatusSchema>;
+export type UnitOrigin = z.infer<typeof UnitOriginSchema>;
 export type RequestUrgency = z.infer<typeof RequestUrgencySchema>;
 export type RequestStatus = z.infer<typeof RequestStatusSchema>;
 export type UserAudience = z.infer<typeof UserAudienceSchema>;

@@ -1,61 +1,53 @@
 /**
- * The database client and the transaction helper.
+ * The transaction helper.
  *
- * Two things here are not boilerplate.
+ * Every read and write in the application goes through `withTransaction`,
+ * which is what makes "the API is the only writer" (architecture §1.1) a
+ * property of the code rather than a statement of intent. Three things happen
+ * at the start of every transaction, before the caller's first statement:
  *
- * 1. `withTransaction` sets the row-level-security session variables from the
- *    request context at the START of every transaction, using
- *    `set_config(..., true)` so they are transaction-local. On a pooled
- *    connection that is the difference between facility isolation working and
- *    one request inheriting another's scope.
+ * 1. The row-level-security session variables are set from the request
+ *    context, with `set_config(..., true)` so they are transaction-local. On a
+ *    pooled connection that is the difference between facility isolation
+ *    working and one request inheriting another's scope.
  *
- * 2. Retry on serialisation failure is built in. Concurrency in this system is
- *    real (two scientists reserving the same unit), and a retryable conflict
- *    should be retried once or twice rather than surfaced to a person who can
- *    only press the button again themselves.
+ * 2. If the request carried an Idempotency-Key, it is claimed in the same
+ *    transaction as the change (see idempotency.ts), so the key and the change
+ *    commit together and a concurrent duplicate cannot write twice.
+ *
+ * 3. Retry on serialisation failure is built in. Concurrency here is real (two
+ *    scientists reserving the same unit), and a retryable conflict should be
+ *    retried rather than surfaced to a person who can only press the button
+ *    again themselves.
  */
 
-import { Pool, type PoolClient } from 'pg';
-import { drizzle, type NodePgDatabase } from 'drizzle-orm/node-postgres';
 import type { AppConfig } from '../config/env.js';
-import { sessionSettings, type RequestContext } from '../core/request-context.js';
 import { translateDatabaseError } from '../core/errors.js';
+import { sessionSettings, type RequestContext } from '../core/request-context.js';
+import {
+  createPgDatabase,
+  createPgPool,
+  type Database,
+  type IsolationLevel,
+  type Queryable,
+} from './database.js';
+import { claimIdempotencyKey, IdempotentReplay } from './idempotency.js';
 
-export type Database = NodePgDatabase<Record<string, never>>;
+export type { Database, IsolationLevel, Queryable } from './database.js';
 
-let pool: Pool | undefined;
-
-export function createPool(config: AppConfig): Pool {
-  return new Pool({
-    connectionString: config.DATABASE_URL,
-    max: config.DATABASE_POOL_MAX,
-    // A statement that runs longer than this is either a missing index or a
-    // runaway query; either way it should not hold a connection indefinitely.
-    statement_timeout: config.DATABASE_STATEMENT_TIMEOUT_MS,
-    idle_in_transaction_session_timeout: 30_000,
-    connectionTimeoutMillis: 5_000,
-    ssl: config.DATABASE_SSL ? { rejectUnauthorized: true } : false,
-    application_name: 'haemos-api',
-  });
-}
-
-export function getPool(config: AppConfig): Pool {
-  pool ??= createPool(config);
-  return pool;
-}
-
-export function getDb(config: AppConfig): Database {
-  return drizzle(getPool(config));
-}
-
-export async function closePool(): Promise<void> {
-  if (pool !== undefined) {
-    await pool.end();
-    pool = undefined;
+export function createPgDatabaseFromConfig(config: AppConfig): Database {
+  if (config.DATABASE_URL === undefined) {
+    throw new Error('DATABASE_URL is required for the pg driver');
   }
+  return createPgDatabase(
+    createPgPool({
+      connectionString: config.DATABASE_URL,
+      max: config.DATABASE_POOL_MAX,
+      statementTimeoutMs: config.DATABASE_STATEMENT_TIMEOUT_MS,
+      ssl: config.DATABASE_SSL,
+    }),
+  );
 }
-
-export type IsolationLevel = 'read committed' | 'repeatable read' | 'serializable';
 
 export interface TransactionOptions {
   /**
@@ -72,64 +64,44 @@ export interface TransactionOptions {
 const RETRYABLE_CODES = new Set(['40001', '40P01']);
 
 function isRetryable(error: unknown): boolean {
-  return (
-    error instanceof Error &&
-    typeof (error as { code?: unknown }).code === 'string' &&
-    RETRYABLE_CODES.has((error as unknown as { code: string }).code)
+  if (!(error instanceof Error)) return false;
+  const code = (error as { code?: unknown }).code;
+  return typeof code === 'string' && RETRYABLE_CODES.has(code);
+}
+
+async function applySettings(tx: Queryable, settings: ReadonlyArray<[string, string]>) {
+  // One round trip for all of them.
+  const calls = settings.map(
+    (_, i) => `set_config($${String(i * 2 + 1)}, $${String(i * 2 + 2)}, true)`,
+  );
+  await tx.query(
+    `SELECT ${calls.join(', ')}`,
+    settings.flatMap(([key, value]) => [key, value]),
   );
 }
 
-/**
- * Run `fn` inside one transaction, with the RLS session variables applied.
- *
- * Every write in the system goes through here. That is what makes "the API is
- * the only writer" (architecture §1.1) a property of the code rather than a
- * statement of intent.
- */
-export async function withTransaction<T>(
-  pgPool: Pool,
-  ctx: RequestContext,
-  fn: (client: PoolClient) => Promise<T>,
-  options: TransactionOptions = {},
+async function runWithRetries<T>(
+  attemptOnce: () => Promise<T>,
+  isolation: IsolationLevel,
+  maxRetries?: number,
 ): Promise<T> {
-  const isolation = options.isolation ?? 'read committed';
-  const maxRetries = options.maxRetries ?? (isolation === 'serializable' ? 3 : 1);
-
+  const attempts = maxRetries ?? (isolation === 'serializable' ? 3 : 1);
   let lastError: unknown;
 
-  for (let attempt = 1; attempt <= maxRetries; attempt += 1) {
-    const client = await pgPool.connect();
-
+  for (let attempt = 1; attempt <= attempts; attempt += 1) {
     try {
-      await client.query(
-        `BEGIN ISOLATION LEVEL ${isolation.toUpperCase()}${options.readOnly === true ? ' READ ONLY' : ''}`,
-      );
-
-      // Activate row-level security for this transaction. The `true` third
-      // argument makes each setting local to the transaction, so it is
-      // discarded on COMMIT or ROLLBACK and cannot leak to the next request
-      // that borrows this pooled connection.
-      for (const [key, value] of sessionSettings(ctx)) {
-        await client.query('SELECT set_config($1, $2, true)', [key, value]);
-      }
-
-      const result = await fn(client);
-      await client.query('COMMIT');
-      return result;
+      return await attemptOnce();
     } catch (error) {
-      await client.query('ROLLBACK').catch(() => undefined);
+      // A replay is an answer, not a fault: hand it to the route untouched.
+      if (error instanceof IdempotentReplay) throw error;
       lastError = error;
-
-      if (isRetryable(error) && attempt < maxRetries) {
+      if (isRetryable(error) && attempt < attempts) {
         // Brief jittered backoff. Retrying instantly usually just loses the
         // same race again.
         await new Promise((resolve) => setTimeout(resolve, 10 * attempt + Math.random() * 20));
         continue;
       }
-
       throw translateDatabaseError(error);
-    } finally {
-      client.release();
     }
   }
 
@@ -137,13 +109,82 @@ export async function withTransaction<T>(
 }
 
 /**
+ * Run `fn` inside one transaction, scoped to the caller's facility.
+ */
+export async function withTransaction<T>(
+  db: Database,
+  ctx: RequestContext,
+  fn: (tx: Queryable) => Promise<T>,
+  options: TransactionOptions = {},
+): Promise<T> {
+  const isolation = options.isolation ?? 'read committed';
+  const readOnly = options.readOnly ?? false;
+  const claim = readOnly ? undefined : ctx.idempotency;
+
+  return runWithRetries(
+    () =>
+      db.begin(
+        async (tx) => {
+          await applySettings(tx, sessionSettings(ctx));
+
+          if (claim !== undefined) {
+            // Throws IdempotentReplay if an identical request already
+            // completed; the route helper serves the stored response.
+            await claimIdempotencyKey(tx, ctx.userId, claim);
+          }
+
+          return fn(tx);
+        },
+        { isolation, readOnly },
+      ),
+    isolation,
+    options.maxRetries,
+  );
+}
+
+/**
  * A read-only transaction. Used for every query path, so that a handler which
  * is supposed to read cannot accidentally write — the database refuses.
  */
 export async function withReadOnlyTransaction<T>(
-  pgPool: Pool,
+  db: Database,
   ctx: RequestContext,
-  fn: (client: PoolClient) => Promise<T>,
+  fn: (tx: Queryable) => Promise<T>,
 ): Promise<T> {
-  return withTransaction(pgPool, ctx, fn, { readOnly: true });
+  return withTransaction(db, ctx, fn, { readOnly: true });
+}
+
+/**
+ * A transaction for a scheduled job acting as the platform rather than a
+ * person: the expiry sweep. `system` bypasses facility scoping because the
+ * job runs across every facility; it is never available to a request.
+ *
+ * Deliberately narrow in what it may do: a system transition is recorded with
+ * no actor, so the only acts permitted under it are the ones that can only
+ * make a unit LESS available (inventory_movements.is_system_generated).
+ */
+export async function withSystemTransaction<T>(
+  db: Database,
+  fn: (tx: Queryable) => Promise<T>,
+  options: TransactionOptions = {},
+): Promise<T> {
+  const isolation = options.isolation ?? 'read committed';
+  return runWithRetries(
+    () =>
+      db.begin(
+        async (tx) => {
+          await applySettings(tx, [
+            ['app.current_user_id', ''],
+            ['app.current_audience', 'system'],
+            ['app.current_facility_id', ''],
+            ['app.current_hospital_id', ''],
+            ['app.cross_facility', 'off'],
+          ]);
+          return fn(tx);
+        },
+        { isolation, readOnly: options.readOnly ?? false },
+      ),
+    isolation,
+    options.maxRetries,
+  );
 }

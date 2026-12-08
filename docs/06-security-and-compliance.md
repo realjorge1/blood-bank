@@ -314,12 +314,12 @@ screen, the API log, the audit entry and the ledger row.
 | Permission matrix conformance | The role matrix matches the documented matrix                      |
 | Portal envelope               | The union of hospital permissions equals `PORTAL_ENVELOPE` exactly |
 | RLS isolation                 | Facility A cannot see facility B, by list or by direct id          |
-| Portal denial                 | A hospital principal reads zero rows from 26 internal tables       |
+| Portal denial                 | A hospital principal reads zero rows from 28 internal tables       |
 | Aggregate view projection     | No identifier-shaped column exists on the view                     |
 | PHI in logs                   | Every denylisted key is redacted, including nested                 |
 | PHI in notifications          | External channels reject non-allowlisted payload keys              |
 | Clinical permissions          | No service principal can hold one; none is elevatable              |
-| Invariant suite               | 53 probes attempting to violate each safety invariant              |
+| Invariant suite               | 80 probes attempting to violate each safety invariant              |
 | Dependency audit              | High and critical vulnerabilities fail the build                   |
 
 All of these run in CI on every push. The invariant and privacy suites are

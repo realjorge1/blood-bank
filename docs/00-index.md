@@ -25,9 +25,9 @@ Section 1 foundation — complete as of 2026-11-21
 | #   | Document                                                             | Covers                                                                                                                           |
 | --- | -------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------- |
 | 01  | [Product Requirements](./01-product-requirements.md)                 | Objectives, users, 120 functional and 38 non-functional requirements, workflows, the 12 safety invariants, boundaries, MVP scope |
-| 02  | [Roles and Permissions](./02-roles-and-permissions.md)               | 118 permissions, 10 roles, the full matrix, separation of duties, break-glass, the portal envelope                               |
+| 02  | [Roles and Permissions](./02-roles-and-permissions.md)               | 133 permissions, 10 roles, the full matrix, separation of duties, break-glass, the portal envelope                               |
 | 03  | [System Architecture](./03-system-architecture.md)                   | Stack and rationale, topology, request pipeline, transactions, auth, audit, storage, notifications, testing, risks               |
-| 04  | [Data Model](./04-data-model.md)                                     | 63 tables, the traceability spine, the state machine, the gates, constraints, RLS, ledgers, read models                          |
+| 04  | [Data Model](./04-data-model.md)                                     | 65 tables, the traceability spine, unit provenance, the state machine, the gates, constraints, RLS, ledgers, read models         |
 | 05  | [API Conventions](./05-api-conventions.md)                           | URLs, status codes, the error contract, pagination, idempotency, versioning                                                      |
 | 06  | [Security and Compliance](./06-security-and-compliance.md)           | Threat model, the insider problem, authn/authz, data protection, retention, compliance posture                                   |
 | 07  | [Development Standards](./07-development-standards.md)               | Setup, layering, module template, style, database changes, testing, git, review                                                  |
@@ -36,6 +36,7 @@ Section 1 foundation — complete as of 2026-11-21
 | 10  | [Offline Strategy](./10-offline-strategy.md)                         | What works offline and what deliberately does not, the write queue, caching, paper fallback                                      |
 | 11  | [Open Architectural Decisions](./11-open-architectural-decisions.md) | 12 unresolved decisions, what the foundation does meanwhile, who must decide                                                     |
 | 12  | [Roadmap for Section 2](./12-roadmap-section-2.md)                   | 9 modules, sequencing, acceptance tests, schedule, definition of done                                                            |
+| 13  | [The Web Application](./13-web-app.md)                               | `apps/web`: layout, the gates in the UI, why state is never colour alone, the demo store and the seam that replaces it           |
 
 ---
 
@@ -51,6 +52,7 @@ Section 1 foundation — complete as of 2026-11-21
 | [0006](./adr/0006-audit-log-integrity.md)             | Append-only, hash-chained audit inside the business transaction      |
 | [0007](./adr/0007-invariants-in-the-database.md)      | Enforce safety invariants in the database as well as the application |
 | [0008](./adr/0008-offline-posture.md)                 | No safety-critical writes offline                                    |
+| [0009](./adr/0009-unit-provenance.md)                 | Unit provenance: one inventory, two origins                          |
 
 ---
 
@@ -82,8 +84,8 @@ architecturally rather than by policy.
 ## Verifying the foundation
 
 ```bash
-npm run db:verify   # 10 migrations + 53 safety-invariant probes, no server needed
-npm run verify      # format, typecheck, lint, 72 tests
+npm run db:verify   # 11 migrations + 80 safety-invariant probes, no server needed
+npm run verify      # format, typecheck, lint, 167 tests
 ```
 
 `db:verify` runs the migrations against PGlite — PostgreSQL compiled to

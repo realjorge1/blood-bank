@@ -36,6 +36,6 @@ docker compose exec -T postgres psql -U haemos_migrator -d haemos \
 echo
 echo "ready. next:"
 echo "  npm run db:seed    # reference data and a first administrator"
-echo "  npm run dev        # the API on :3000"
-echo "  npm run dev --workspace @haemos/web-internal   # :5173"
-echo "  npm run dev --workspace @haemos/web-hospital   # :5174"
+echo "  npm run dev:pg --workspace @haemos/api   # the API on this database, :3001"
+echo "  npm run dev:web                          # the web app on :3000"
+echo "  (authentication fails closed here until M1; 'npm run dev' runs the stubbed dev stack)"

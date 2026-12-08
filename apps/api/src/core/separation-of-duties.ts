@@ -114,6 +114,35 @@ export function assertDiscardApproverDistinct(ctx: RequestContext, requestedBy: 
 }
 
 /**
+ * SOD-10: a stock count is reconciled by someone who did not count it.
+ *
+ * Reconciliation accepts the variance report with a reason. If the person
+ * who scanned the shelf could also sign off what the scan found, a miscount
+ * could be accepted by the one person least placed to see it — which is how
+ * a record quietly "corrects" itself into agreement with a mistake. The
+ * database refuses it too (stock_counts_reconciler_independent).
+ */
+export function assertCountReconcilerIndependent(
+  ctx: RequestContext,
+  startedBy: string,
+  counters: readonly string[],
+): void {
+  if (ctx.userId !== startedBy && !counters.includes(ctx.userId)) return;
+
+  throw new InvariantViolationError(
+    'SAME_ACTOR_FORBIDDEN',
+    ctx.userId === startedBy
+      ? 'You started this count and therefore cannot also reconcile it.'
+      : 'You scanned units in this count and therefore cannot also reconcile it.',
+    {
+      blockingReasons: ['SOD-10: the reconciler took part in the count'],
+      requiredAction:
+        'Refer the reconciliation to a quality officer or administrator who did not count.',
+    },
+  );
+}
+
+/**
  * SOD-8: privilege-escalation guard.
  *
  * A user may not grant a permission they do not themselves hold. Without this,

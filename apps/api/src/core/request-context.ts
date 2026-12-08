@@ -10,6 +10,7 @@
  */
 
 import type { UserAudience } from '@haemos/contracts';
+import type { IdempotencyClaim } from '../db/idempotency.js';
 
 export interface RequestContext {
   /** Correlates logs, audit entries and ledger rows for one request. */
@@ -43,6 +44,13 @@ export interface RequestContext {
 
   /** Reason supplied by the caller for a reason-requiring action. */
   readonly reason: string | null;
+
+  /**
+   * Present when a mutating request carried an Idempotency-Key. Set by the
+   * route helper, consumed by `withTransaction`, which claims it in the same
+   * transaction as the change.
+   */
+  readonly idempotency?: IdempotencyClaim;
 }
 
 export class MissingFacilityScopeError extends Error {

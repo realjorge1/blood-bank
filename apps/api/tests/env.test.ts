@@ -28,7 +28,8 @@ describe('loadConfig', () => {
   it('accepts a complete development configuration', () => {
     const config = loadConfig(baseEnv());
     expect(config.NODE_ENV).toBe('development');
-    expect(config.PORT).toBe(3000);
+    // 3001: the web app owns 3000, and both run in development.
+    expect(config.PORT).toBe(3001);
     expect(config.isProduction).toBe(false);
   });
 

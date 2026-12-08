@@ -100,10 +100,13 @@ export type IdentifierKind = (typeof IDENTIFIER_KINDS)[number];
  */
 export const IDENTIFIER_PATTERNS: Readonly<Record<IdentifierKind, RegExp>> = {
   donor: /^[A-Z0-9]{3,12}-D-\d{6,10}$/,
-  donation: /^[A-Z0-9]{5}\d{2}\d{6}[0-9A-Z]$/,
+  // The check position admits '*': MOD 37-2's alphabet is 0-9, A-Z and '*',
+  // so about one DIN in 37 ends in it. Nowhere else may '*' appear. Migration
+  // 0013 holds the database to the same shape.
+  donation: /^[A-Z0-9]{5}\d{2}\d{6}[0-9A-Z*]$/,
   // Product code is alphanumeric only so that '-' remains an unambiguous
   // field separator; see blood_products_code_format in migration 0003.
-  unit: /^[A-Z0-9]{5}\d{2}\d{6}[0-9A-Z]-[A-Z0-9]{2,24}(-[A-Z0-9]{1,3})?$/,
+  unit: /^[A-Z0-9]{5}\d{2}\d{6}[0-9A-Z*]-[A-Z0-9]{2,24}(-[A-Z0-9]{1,3})?$/,
   patient: /^[A-Z0-9]{3,12}-P-\d{6,10}$/,
   sample: /^[A-Z0-9]{3,12}-S-\d{6,10}$/,
   request: /^REQ-\d{4}-\d{6,10}$/,

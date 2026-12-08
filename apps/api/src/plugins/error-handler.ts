@@ -68,7 +68,28 @@ export const errorHandlerPlugin = fp(
       const error = toAppError(rawError);
       const correlationId = request.correlationId || 'unknown';
 
+      // For an internal fault, what PostgreSQL actually said. The SQLSTATE,
+      // constraint, table and routine carry no patient data; the message can
+      // echo a submitted value, so it is logged outside production only.
+      const rawCause: unknown = error.cause;
+      const cause =
+        typeof rawCause === 'object' && rawCause !== null
+          ? (rawCause as Record<string, unknown>)
+          : null;
+      const dbCause =
+        error.category === 'INTERNAL' && cause !== null && typeof cause['code'] === 'string'
+          ? {
+              sqlstate: cause['code'],
+              constraint: cause['constraint'],
+              table: cause['table'],
+              column: cause['column'],
+              routine: cause['routine'],
+              ...(process.env['NODE_ENV'] === 'production' ? {} : { detail: cause['message'] }),
+            }
+          : undefined;
+
       const logPayload = {
+        ...(dbCause !== undefined ? { dbCause } : {}),
         err: rawError,
         code: error.code,
         category: error.category,

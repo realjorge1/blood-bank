@@ -358,17 +358,24 @@ excursion unreviewed beyond threshold, reservation expiry sweep not completing.
 
 ## 5. Frontend architecture
 
+> **Implementation status.** The target below is two applications. What exists
+> today is one: `apps/web`, the staff application, built with Next.js and
+> documented in [13-web-app.md](./13-web-app.md). The hospital portal is
+> deferred, not cancelled — and when it is built it must be a separate
+> deployable that ships no internal code, because the row below marked **no**
+> is a trust boundary and not a bundling preference.
+
 ### 5.1 Two applications, one contract
 
-|                                  | `web-internal`   | `web-hospital`          |
-| -------------------------------- | ---------------- | ----------------------- |
-| Audience                         | Blood bank staff | Registered hospitals    |
-| Exposure                         | LAN / VPN        | Internet                |
-| Token audience                   | `internal`       | `hospital`              |
-| API surface                      | `/api/v1/*`      | `/api/v1/portal/*` only |
-| Bundle contains internal screens | yes              | **no**                  |
-| Offline reads                    | yes (PWA)        | limited                 |
-| Barcode scanning                 | yes (central)    | no                      |
+|                                  | `web` (internal) | `web-hospital` (deferred) |
+| -------------------------------- | ---------------- | ------------------------- |
+| Audience                         | Blood bank staff | Registered hospitals      |
+| Exposure                         | LAN / VPN        | Internet                  |
+| Token audience                   | `internal`       | `hospital`                |
+| API surface                      | `/api/v1/*`      | `/api/v1/portal/*` only   |
+| Bundle contains internal screens | yes              | **no**                    |
+| Offline reads                    | yes (PWA)        | limited                   |
+| Barcode scanning                 | yes (central)    | no                        |
 
 Both consume `@haemos/contracts` — the same Zod schemas the API validates
 against. A field renamed in the contract breaks the client build, not

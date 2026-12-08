@@ -176,21 +176,38 @@ where each verb is granted explicitly.
 
 ### 3.8 Components and units
 
-| Permission             | Meaning                                                            |
-| ---------------------- | ------------------------------------------------------------------ |
-| `unit:read`            | View blood units and their status                                  |
-| `unit:create`          | Create units from a donation (component preparation)               |
-| `unit:update`          | Update unit attributes                                             |
-| `unit:label:print`     | Print or reprint a unit label — reprints are audited               |
-| `unit:modify`          | Record irradiation, leucodepletion, washing, volume reduction      |
-| `unit:split`           | Split a unit into aliquots                                         |
-| `unit:pool`            | Pool units                                                         |
-| `unit:release`         | **Release a unit to available stock** — the primary safety gate    |
-| `unit:quarantine`      | Place a unit in quarantine                                         |
-| `unit:unquarantine`    | Release a unit from quarantine back to its prior state             |
-| `unit:discard:request` | Request discard of a unit                                          |
-| `unit:discard:approve` | Approve a discard — **must differ from requester above threshold** |
-| `unit:recall`          | Raise a recall / look-back block on a unit or donation             |
+| Permission              | Meaning                                                               |
+| ----------------------- | --------------------------------------------------------------------- |
+| `unit:read`             | View blood units and their status                                     |
+| `unit:create`           | Create units from a donation (component preparation)                  |
+| `unit:update`           | Update unit attributes                                                |
+| `unit:label:print`      | Print or reprint a unit label — reprints are audited                  |
+| `unit:modify`           | Record irradiation, leucodepletion, washing, volume reduction         |
+| `unit:split`            | Split a unit into aliquots                                            |
+| `unit:pool`             | Pool units                                                            |
+| `unit:release`          | **Release a unit to available stock** — the primary safety gate       |
+| `unit:quarantine`       | Place a unit in quarantine                                            |
+| `unit:unquarantine`     | Release a unit from quarantine back to its prior state                |
+| `unit:discard:request`  | Request discard of a unit                                             |
+| `unit:discard:approve`  | Approve a discard — **must differ from requester above threshold**    |
+| `unit:recall`           | Raise a recall / look-back block on a unit or donation                |
+| `unit:receive:external` | Enter units received from an external supplier — custody, not release |
+
+### 3.8a External suppliers
+
+Only meaningful at a facility with `receives_external_units` set: a hospital
+transfusion laboratory, or a collecting bank that also imports stock. See
+[ADR-0009](./adr/0009-unit-provenance.md).
+
+| Permission        | Meaning                                         |
+| ----------------- | ----------------------------------------------- |
+| `supplier:read`   | View registered external blood suppliers        |
+| `supplier:manage` | Register, amend or suspend an external supplier |
+
+Note what `unit:receive:external` is **not**. Booking a consignment in records
+what physically arrived and in what condition; it does not put the units into
+issuable stock. That remains `unit:release`, which is clinical and held by two
+roles, and SOD-3 forbids one person doing both (migration `0011`).
 
 ### 3.9 Inventory and cold chain
 
@@ -461,21 +478,24 @@ approve (P2).
 
 ### 5.8 Components and units
 
-| Permission             | sys_admin | bb_admin | quality | lab_sci | bb_officer | inventory | issuing | auditor | hosp_admin | hosp_req |
-| ---------------------- | :-------: | :------: | :-----: | :-----: | :--------: | :-------: | :-----: | :-----: | :--------: | :------: |
-| `unit:read`            |     ·     |    ✔     |    ✔    |    ✔    |     ✔      |     ✔     |    ✔    |    ✔    |     ·      |    ·     |
-| `unit:create`          |     ·     |    ✔     |    ·    |    ✔    |     ✔      |     ·     |    ·    |    ·    |     ·      |    ·     |
-| `unit:update`          |     ·     |    ✔     |    ✔    |    ✔    |     ✔      |     ·     |    ·    |    ·    |     ·      |    ·     |
-| `unit:label:print`     |     ·     |    ✔     |    ✔    |    ✔    |     ✔      |     ✔     |    ·    |    ·    |     ·      |    ·     |
-| `unit:modify`          |     ·     |    ✔     |    ·    |    ✔    |     ✔      |     ·     |    ·    |    ·    |     ·      |    ·     |
-| `unit:split`           |     ·     |    ✔     |    ·    |    ✔    |     ✔      |     ·     |    ·    |    ·    |     ·      |    ·     |
-| `unit:pool`            |     ·     |    ✔     |    ·    |    ✔    |     ·      |     ·     |    ·    |    ·    |     ·      |    ·     |
-| **`unit:release`**     |     ·     |   ✔ 2    |   ✔ 2   |    ·    |     ·      |     ·     |    ·    |    ·    |     ·      |    ·     |
-| `unit:quarantine`      |     ·     |    ✔     |    ✔    |    ✔    |     ✔      |     ✔     |    ✔    |    ·    |     ·      |    ·     |
-| `unit:unquarantine`    |     ·     |    ✔     |    ✔    |    ·    |     ·      |     ·     |    ·    |    ·    |     ·      |    ·     |
-| `unit:discard:request` |     ·     |    ✔     |    ✔    |    ✔    |     ✔      |     ✔     |    ·    |    ·    |     ·      |    ·     |
-| `unit:discard:approve` |     ·     |   ✔ 2    |   ✔ 2   |    ·    |     ·      |     ·     |    ·    |    ·    |     ·      |    ·     |
-| `unit:recall`          |     ·     |    ✔     |    ✔    |    ·    |     ·      |     ·     |    ·    |    ·    |     ·      |    ·     |
+| Permission              | sys_admin | bb_admin | quality | lab_sci | bb_officer | inventory | issuing | auditor | hosp_admin | hosp_req |
+| ----------------------- | :-------: | :------: | :-----: | :-----: | :--------: | :-------: | :-----: | :-----: | :--------: | :------: |
+| `unit:read`             |     ·     |    ✔     |    ✔    |    ✔    |     ✔      |     ✔     |    ✔    |    ✔    |     ·      |    ·     |
+| `unit:create`           |     ·     |    ✔     |    ·    |    ✔    |     ✔      |     ·     |    ·    |    ·    |     ·      |    ·     |
+| `unit:update`           |     ·     |    ✔     |    ✔    |    ✔    |     ✔      |     ·     |    ·    |    ·    |     ·      |    ·     |
+| `unit:label:print`      |     ·     |    ✔     |    ✔    |    ✔    |     ✔      |     ✔     |    ·    |    ·    |     ·      |    ·     |
+| `unit:modify`           |     ·     |    ✔     |    ·    |    ✔    |     ✔      |     ·     |    ·    |    ·    |     ·      |    ·     |
+| `unit:split`            |     ·     |    ✔     |    ·    |    ✔    |     ✔      |     ·     |    ·    |    ·    |     ·      |    ·     |
+| `unit:pool`             |     ·     |    ✔     |    ·    |    ✔    |     ·      |     ·     |    ·    |    ·    |     ·      |    ·     |
+| **`unit:release`**      |     ·     |   ✔ 2    |   ✔ 2   |    ·    |     ·      |     ·     |    ·    |    ·    |     ·      |    ·     |
+| `unit:quarantine`       |     ·     |    ✔     |    ✔    |    ✔    |     ✔      |     ✔     |    ✔    |    ·    |     ·      |    ·     |
+| `unit:unquarantine`     |     ·     |    ✔     |    ✔    |    ·    |     ·      |     ·     |    ·    |    ·    |     ·      |    ·     |
+| `unit:discard:request`  |     ·     |    ✔     |    ✔    |    ✔    |     ✔      |     ✔     |    ·    |    ·    |     ·      |    ·     |
+| `unit:discard:approve`  |     ·     |   ✔ 2    |   ✔ 2   |    ·    |     ·      |     ·     |    ·    |    ·    |     ·      |    ·     |
+| `unit:recall`           |     ·     |    ✔     |    ✔    |    ·    |     ·      |     ·     |    ·    |    ·    |     ·      |    ·     |
+| `unit:receive:external` |     ·     |    ✔     |    ·    |    ·    |     ✔      |     ✔     |    ·    |    ·    |     ·      |    ·     |
+| `supplier:read`         |     ·     |    ✔     |    ✔    |    ·    |     ✔      |     ✔     |    ·    |    ✔    |     ·      |    ·     |
+| `supplier:manage`       |     ·     |    ✔     |    ·    |    ·    |     ·      |     ·     |    ·    |    ·    |     ·      |    ·     |
 
 Two design notes:
 
@@ -649,16 +669,25 @@ be able to read, and therefore curate, the record of their own actions.
 Role grants alone cannot express "not the same person". These rules are enforced
 on the record, in the domain layer, and backed by database constraints.
 
-| Rule  | Constraint                                                                               | Enforcement                     |
-| ----- | ---------------------------------------------------------------------------------------- | ------------------------------- |
-| SOD-1 | `test_results.verified_by <> test_results.recorded_by`                                   | CHECK constraint + domain guard |
-| SOD-2 | `compatibility_tests.verified_by <> compatibility_tests.performed_by`                    | CHECK constraint + domain guard |
-| SOD-3 | `unit_releases.released_by <>` any user who recorded a gating result for that unit       | Domain guard + trigger          |
-| SOD-4 | `issuances.checked_by <> issuances.issued_by`                                            | CHECK constraint + domain guard |
-| SOD-5 | `issuances.authorised_by <> issuances.issued_by` where facility policy requires it       | Config-driven domain guard      |
-| SOD-6 | `unit_discards.approved_by <> unit_discards.requested_by` above the configured threshold | Domain guard                    |
-| SOD-7 | `donor_merges` requires two distinct approvers                                           | Domain guard                    |
-| SOD-8 | A user cannot assign themselves a role they do not already hold                          | Domain guard in role assignment |
+| Rule   | Constraint                                                                               | Enforcement                     |
+| ------ | ---------------------------------------------------------------------------------------- | ------------------------------- |
+| SOD-1  | `test_results.verified_by <> test_results.recorded_by`                                   | CHECK constraint + domain guard |
+| SOD-2  | `compatibility_tests.verified_by <> compatibility_tests.performed_by`                    | CHECK constraint + domain guard |
+| SOD-3  | `unit_releases.released_by <>` any user who recorded a gating result for that unit       | Domain guard + trigger          |
+| SOD-4  | `issuances.checked_by <> issuances.issued_by`                                            | CHECK constraint + domain guard |
+| SOD-5  | `issuances.authorised_by <> issuances.issued_by` where facility policy requires it       | Config-driven domain guard      |
+| SOD-6  | `unit_discards.approved_by <> unit_discards.requested_by` above the configured threshold | Domain guard                    |
+| SOD-7  | `donor_merges` requires two distinct approvers                                           | Domain guard                    |
+| SOD-8  | A user cannot assign themselves a role they do not already hold                          | Domain guard in role assignment |
+| SOD-9  | `quality_reviews.reviewed_by <> quality_reviews.triggered_by`                            | CHECK constraint                |
+| SOD-10 | `stock_counts.reconciled_by` ≠ its starter, its completer, or anyone who scanned a line  | Domain guard + trigger (0016)   |
+
+SOD-10 was added with stock counts (migration 0016; that migration's comments call it SOD-9, a numbering slip that a forward-only migration cannot take back — SOD-9 is the quality-review rule). Reconciling accepts a
+variance report with a reason; if the person who scanned the shelf could also
+sign off what the scan found, a miscount would be accepted by the one person
+least placed to see it. In a facility with one inventory officer and one
+quality officer, the quality officer reconciles the officer's counts, and an
+administrator reconciles the quality officer's.
 
 Where a facility is too small to satisfy a rule (a single-scientist night shift,
 for example), the resolution is an explicit, configured, logged

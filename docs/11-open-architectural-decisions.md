@@ -1,7 +1,7 @@
 # Unresolved Architectural Decisions
 
 **Version:** 1.0.0
-**Last updated:** 2026-11-21
+**Last updated:** 2026-11-28
 **Status:** These are the decisions Section 1 could **not** legitimately settle.
 
 ---
@@ -227,7 +227,7 @@ separation-of-duties relaxed — and if so, how that is governed.
 **Why Section 1 could not decide.** This is the sharpest genuine tension in the
 whole product, and it is a management decision, not an engineering one.
 
-**The tension.** Separation of duties (SOD-1 … SOD-9) assumes two qualified
+**The tension.** Separation of duties (SOD-1 … SOD-10) assumes two qualified
 people are available. A small facility on a night shift may have one. Two bad
 outcomes are possible:
 
@@ -438,6 +438,78 @@ schema with RLS was chosen.
 
 ---
 
+## OD-13 — Is a confirmatory ABO/Rh group required on a received unit?
+
+**Status:** Blocks go-live at any facility that receives external units.
+Blocks M4 completion for that facility profile.
+
+**Undecided.** When a unit arrives from a blood service, already tested and
+released, must this laboratory determine its ABO/Rh group again, on a sample
+from the unit, before the unit may go into issuable stock?
+
+Practice differs. Some standards require a confirmatory group on every received
+unit; some require it on a sample of each consignment; some accept the
+supplier's label. The question is clinical and jurisdictional, and the software
+must not answer it.
+
+**What the foundation does meanwhile.**
+`facilities.external_group_confirmation_required` is a real column, it defaults
+to **true**, and the release gate reads it
+([ADR-0009](./adr/0009-unit-provenance.md), migration `0011`). True is the
+fail-safe reading: requiring a confirmatory group wastes a little reagent,
+while not requiring one accepts a printed label as the sole statement of a
+unit's group.
+
+One part is **not** configurable and will not become so: if a group determined
+here contradicts the label, release is blocked
+(`GROUP_CONFIRMATION_DISCREPANT`) whether or not confirmation was required.
+Two disagreeing statements of a unit's ABO group is a wrong-blood-in-patient
+event in waiting; it is resolved by investigation, never by preferring one
+reading. Probe PROV-8 asserts this.
+
+**Cost of changing later.** Low. A facility-level flag, already read by the
+gate and already probed in both positions.
+
+**Decision needed from:** the medical director and the laboratory manager,
+against the standard settled in OD-01.
+
+---
+
+## OD-14 — The identifier namespace for non-ISBT-128 suppliers
+
+**Status:** Blocks go-live at a facility whose supplier is not ISBT 128
+registered. Deferrable otherwise.
+
+**Undecided.** A received unit keeps the number printed on its bag, because the
+issuing officer scans the bag and the system has to find it. If the supplier is
+ISBT 128 registered, their number carries their own five-character facility
+code and is globally unique by construction. If they are not, their numbering
+is local to them, and two suppliers — or a supplier and this facility — could
+in principle print the same string.
+
+Open: whether to require ISBT 128 registration of suppliers as a condition of
+onboarding them, to prefix non-registered suppliers' numbers with a local
+supplier code (which would mean the stored number is no longer exactly what is
+on the bag — a safety trade, not a cosmetic one), or to accept the risk and
+rely on detection.
+
+**What the foundation does meanwhile.** `unit_number` remains globally unique,
+so a collision is a hard insert failure at the point of receipt rather than a
+silent mix-up of two units. `external_suppliers.isbt128_facility_code` records
+the supplier's code when they have one, and the strict ISBT format constraint
+applies to in-house units only — an external number must still be a scannable,
+unambiguous, whitespace-free uppercase token.
+
+**Cost of changing later.** Moderate and rising with volume. Rewriting stored
+unit numbers is not an option (identifiers are immutable, ADR-0004), so a
+change in scheme applies to new receipts only and the two conventions coexist
+for the retention period.
+
+**Decision needed from:** quality management, with the supplier, during
+supplier onboarding.
+
+---
+
 ## Resolved in Section 1, recorded here so they are not re-opened casually
 
 | Decision                  | Outcome                                                                         | ADR                                                   |
@@ -457,22 +529,34 @@ schema with RLS was chosen.
 
 ## Summary
 
-| ID    | Decision                  | Status                            | Who decides                       |
-| ----- | ------------------------- | --------------------------------- | --------------------------------- |
-| OD-01 | Jurisdiction and standard | Blocks go-live                    | Medical director, quality manager |
-| OD-02 | ISBT 128 registration     | Blocks go-live (labelling)        | Management + quality              |
-| OD-03 | Deployment and residency  | Blocks go-live                    | Management + legal                |
-| OD-04 | Mandatory test panel      | Blocks go-live, blocks M3         | Laboratory manager                |
-| OD-05 | Shelf lives               | Blocks go-live                    | Laboratory manager                |
-| OD-06 | Single-operator mode      | Blocks go-live                    | Medical director, in writing      |
-| OD-07 | Offline depth             | Blocks M2 drives                  | Operations                        |
-| OD-08 | Hospital federation       | Deferrable                        | Management                        |
-| OD-09 | Analyser integration      | Deferrable                        | Laboratory manager                |
-| OD-10 | PHI key custody           | **Blocks go-live — do not delay** | Information governance            |
-| OD-11 | SMS gateway               | Blocks M8 SMS                     | Operations                        |
-| OD-12 | Multi-facility governance | Deferrable                        | Blood service                     |
+| ID    | Decision                             | Status                                  | Who decides                          |
+| ----- | ------------------------------------ | --------------------------------------- | ------------------------------------ |
+| OD-01 | Jurisdiction and standard            | Blocks go-live                          | Medical director, quality manager    |
+| OD-02 | ISBT 128 registration                | Blocks go-live (labelling)              | Management + quality                 |
+| OD-03 | Deployment and residency             | Blocks go-live                          | Management + legal                   |
+| OD-04 | Mandatory test panel                 | Blocks go-live, blocks M3               | Laboratory manager                   |
+| OD-05 | Shelf lives                          | Blocks go-live                          | Laboratory manager                   |
+| OD-06 | Single-operator mode                 | Blocks go-live                          | Medical director, in writing         |
+| OD-07 | Offline depth                        | Blocks M2 drives                        | Operations                           |
+| OD-08 | Hospital federation                  | Deferrable                              | Management                           |
+| OD-09 | Analyser integration                 | Deferrable                              | Laboratory manager                   |
+| OD-10 | PHI key custody                      | **Blocks go-live — do not delay**       | Information governance               |
+| OD-11 | SMS gateway                          | Blocks M8 SMS                           | Operations                           |
+| OD-12 | Multi-facility governance            | Deferrable                              | Blood service                        |
+| OD-13 | Confirmatory group on received units | Blocks go-live where units are received | Medical director, laboratory manager |
+| OD-14 | Non-ISBT supplier identifiers        | Blocks go-live for such a supplier      | Quality management                   |
 
-**None of these blocks the start of Section 2.** M1 (Identity & Access) depends
-on none of them. OD-04 and OD-05 are needed before M3 ships, and OD-10 should be
-settled while M1 is being built, because it is the only item here whose
-mishandling is unrecoverable.
+**None of these blocks the start of Section 2.** M2 (Donor & Donation), the
+first module now that login is built last, can start without any of them; OD-07
+gates only its mobile drives. OD-04 and OD-05 are needed before M3 ships. OD-10
+should be settled before M2 encrypts the first PHI, because it is the only item
+here whose mishandling is unrecoverable.
+
+OD-13 and OD-14 arrived with [ADR-0009](./adr/0009-unit-provenance.md) and are
+needed before M4 ships to a facility that receives external units. Both default
+to the fail-safe position in the meantime, so neither blocks building.
+
+**Resolved in Section 1 and recorded above:** which facility profiles the
+product supports. Both — a collecting blood bank and a hospital transfusion
+laboratory, on one schema, with unit provenance as a database-enforced variant
+([ADR-0009](./adr/0009-unit-provenance.md)).

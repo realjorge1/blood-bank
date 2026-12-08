@@ -52,3 +52,11 @@ logs/
 packages/*/src/**/*.js
 packages/*/src/**/*.d.ts
 packages/*/src/**/*.map
+
+# Next.js
+.next/
+next-env.d.ts
+
+# The development API's embedded database and its generated PHI keys
+# (apps/api/src/dev/serve.ts). Keys must never be committed.
+apps/api/.data/

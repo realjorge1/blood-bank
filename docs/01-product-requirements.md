@@ -153,6 +153,32 @@ Haemos targets each of these directly and measurably (see §9.3).
 | **Courier / transport**             | Receipt captured by the issuing officer on their behalf in MVP. Future: signed mobile handover. |
 | **Regulator / haemovigilance body** | Consumes exported reports. Future: direct interface.                                            |
 
+### 4.4 Facility profiles
+
+The categories above describe people. A second axis describes the **facility**
+they work in, because two quite different operations run the same software.
+
+| Profile                             | Collects from donors | Receives units from a supplier | Where its stock comes from                       |
+| ----------------------------------- | -------------------- | ------------------------------ | ------------------------------------------------ |
+| **Collecting blood bank** (default) | Yes                  | Optionally                     | Its own donors; sometimes imported stock as well |
+| **Hospital transfusion laboratory** | No                   | Yes                            | A regional or national blood service             |
+| **Collection centre**               | Yes                  | No                             | Its own donors; components prepared elsewhere    |
+
+A hospital transfusion laboratory does not recruit donors, collect, test or
+prepare components. Units arrive already tested and released, and its work is
+custody, cold chain, compatibility testing, reservation and issue — which is
+most of the product's value, minus the first two modules.
+
+Supporting both is a decision with real teeth in the data model: a unit's
+**provenance** is an explicit variant, and the release gate differs by
+provenance. See [ADR-0009](./adr/0009-unit-provenance.md) and `FR-RCV` below.
+
+Note that this is distinct from the hospital _portal_. A portal hospital is an
+external customer of a blood bank, with no login to the internal system. A
+hospital transfusion laboratory is a Haemos **facility**, whose staff hold
+internal roles — and which may itself serve wards and theatres that are portal
+hospitals.
+
 ---
 
 ## 5. Functional requirements
@@ -250,6 +276,27 @@ Every group traces to a module in [the Section 2 roadmap](./12-roadmap-section-2
 | FR-INV-11 | The system shall support inter-facility transfer with despatch and receipt confirmation, where in-transit units are owned by neither facility.    | M   |
 | FR-INV-12 | The system shall ingest readings from networked temperature probes/dataloggers automatically.                                                     | F   |
 
+### 5.6a Receipt of external units (`FR-RCV`)
+
+Applies to any facility configured to receive units it did not collect — a
+hospital transfusion laboratory always, a collecting blood bank when it imports
+stock. See [ADR-0009](./adr/0009-unit-provenance.md).
+
+| ID        | Requirement                                                                                                                                                                                            | Pri |
+| --------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | --- |
+| FR-RCV-01 | The system shall maintain a register of external blood suppliers, each with a status, and shall record the supplier's ISBT 128 facility code where one exists.                                         | M   |
+| FR-RCV-02 | The system shall record each arriving consignment as a receipt carrying the supplier, the despatch reference, the supplier's release documentation reference, and who received it.                     | M   |
+| FR-RCV-03 | The system shall record the transport temperature on arrival and an explicit accept/reject assessment of the cold chain; rejection shall require a reason.                                             | M   |
+| FR-RCV-04 | The system shall record each received unit against its consignment, retaining the supplier's unit number and product code exactly as printed on the label.                                             | M   |
+| FR-RCV-05 | A received unit shall enter the system quarantined, exactly as a unit prepared in house does. No unit shall be created directly into issuable stock.                                                   | M   |
+| FR-RCV-06 | The system shall not permit release of a received unit unless its supplier is active, its release documentation is recorded, and its consignment's cold chain was accepted.                            | M   |
+| FR-RCV-07 | The system shall support recording a confirmatory ABO/Rh group determined on the unit itself, independently verified, and shall require it before release where the facility is so configured (OD-13). | M   |
+| FR-RCV-08 | The system shall block release of any unit whose confirmatory group contradicts its label, regardless of configuration, and shall require investigation.                                               | M   |
+| FR-RCV-09 | The person who received a consignment shall not be the person who releases its units.                                                                                                                  | M   |
+| FR-RCV-10 | A received unit's provenance shall be immutable, and the reverse trace shall terminate at the supplier, consignment and documentation reference.                                                       | M   |
+| FR-RCV-11 | The system shall report received stock and consignment reconciliation by supplier, including declared versus entered unit counts.                                                                      | M   |
+| FR-RCV-12 | The system shall exchange consignment data with a supplier's system directly.                                                                                                                          | F   |
+
 ### 5.7 Hospital registration and the portal (`FR-HSP`)
 
 | ID        | Requirement                                                                                                                                                  | Pri |
@@ -298,18 +345,19 @@ This is the safety-critical core. Every requirement here is **M**.
 
 ### 5.9 Traceability and audit (`FR-AUD`)
 
-| ID        | Requirement                                                                                                                                                                            | Pri |
-| --------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --- |
-| FR-AUD-01 | The system shall record an audit entry for every create, update, delete, state transition, authorisation, override, export and authentication event.                                   | M   |
-| FR-AUD-02 | Each audit entry shall record actor, role used, facility context, timestamp, action, entity type and identifier, before state, after state, source address and correlation identifier. | M   |
-| FR-AUD-03 | The system shall require a free-text reason for overrides, cancellations, discards, deferral overrides and emergency issues, stored in the audit entry.                                | M   |
-| FR-AUD-04 | Audit entries shall be append-only. No application role, including system administrator, shall be able to update or delete an audit entry through the application.                     | M   |
-| FR-AUD-05 | Audit entries shall be tamper-evident by cryptographic chaining, so that removal or alteration of any entry is detectable.                                                             | M   |
-| FR-AUD-06 | The system shall produce a forward trace (donation → every component → every recipient) and a reverse trace (recipient → unit → donation → donor) on demand.                           | M   |
-| FR-AUD-07 | The system shall produce a complete, time-ordered lifecycle history for any unit.                                                                                                      | M   |
-| FR-AUD-08 | Read access to patient and donor identity shall itself be audited.                                                                                                                     | M   |
-| FR-AUD-09 | The system shall export audit records in a tamper-evident package for inspection.                                                                                                      | M   |
-| FR-AUD-10 | The system shall support write-once off-host audit replication.                                                                                                                        | F   |
+| ID         | Requirement                                                                                                                                                                                                                                    | Pri |
+| ---------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --- |
+| FR-AUD-01  | The system shall record an audit entry for every create, update, delete, state transition, authorisation, override, export and authentication event.                                                                                           | M   |
+| FR-AUD-02  | Each audit entry shall record actor, role used, facility context, timestamp, action, entity type and identifier, before state, after state, source address and correlation identifier.                                                         | M   |
+| FR-AUD-03  | The system shall require a free-text reason for overrides, cancellations, discards, deferral overrides and emergency issues, stored in the audit entry.                                                                                        | M   |
+| FR-AUD-04  | Audit entries shall be append-only. No application role, including system administrator, shall be able to update or delete an audit entry through the application.                                                                             | M   |
+| FR-AUD-05  | Audit entries shall be tamper-evident by cryptographic chaining, so that removal or alteration of any entry is detectable.                                                                                                                     | M   |
+| FR-AUD-06  | The system shall produce a forward trace (donation → every component → every recipient) and a reverse trace (recipient → unit → donation → donor) on demand.                                                                                   | M   |
+| FR-AUD-06a | For a unit received from an external supplier, the reverse trace shall terminate at the supplier, consignment and release documentation. Every unit shall appear in the trace regardless of provenance; a unit shall never be silently absent. | M   |
+| FR-AUD-07  | The system shall produce a complete, time-ordered lifecycle history for any unit.                                                                                                                                                              | M   |
+| FR-AUD-08  | Read access to patient and donor identity shall itself be audited.                                                                                                                                                                             | M   |
+| FR-AUD-09  | The system shall export audit records in a tamper-evident package for inspection.                                                                                                                                                              | M   |
+| FR-AUD-10  | The system shall support write-once off-host audit replication.                                                                                                                                                                                | F   |
 
 ### 5.10 Barcode and labelling (`FR-BAR`)
 
@@ -619,6 +667,8 @@ route is rejected on audience before any authorisation logic runs.
 - Mandatory testing and release gating.
 - Component preparation, labelling, expiry.
 - Inventory, locations, movements, stock counts, cold chain, discard.
+- Receipt of units from external suppliers: supplier register, consignment
+  cold chain, confirmatory grouping, provenance-aware release.
 - Hospital registration and approval.
 - Hospital portal: aggregate availability, request submission, status, receipt acknowledgement.
 - Request lifecycle, patient grouping, crossmatch, reservation, authorisation, issue, return.
@@ -698,6 +748,7 @@ route is rejected on audience before any authorisation logic runs.
 | FR-DNR, FR-DON    | M2 Donor & Donation                                         |
 | FR-TST, FR-CMP    | M3 Testing & Components                                     |
 | FR-INV, FR-BAR    | M4 Inventory & Cold Chain                                   |
+| FR-RCV            | M4 Inventory & Cold Chain (external receipt)                |
 | FR-HSP            | M5 Hospital Portal                                          |
 | FR-REQ            | M6 Request → Issue                                          |
 | FR-AUD            | M7 Traceability & Audit (cross-cutting, built in Section 1) |

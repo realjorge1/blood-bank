@@ -210,6 +210,189 @@ const CONSTRAINT_MAP: Readonly<
     message: 'The unit identifier is not in the expected format.',
     action: 'Re-scan the unit label.',
   },
+
+  // --- Unit provenance (ADR-0009, migration 0011) -------------------------
+  blood_units_provenance_arc: {
+    code: 'UNIT_PROVENANCE_INCOMPLETE',
+    message:
+      'A unit must come either from a donation collected here or from a recorded ' +
+      'consignment, and cannot come from both.',
+    action:
+      'For a unit prepared here, select its donation. For a received unit, book ' +
+      'the consignment in first and enter the unit against it.',
+  },
+  unit_receipts_documentation_present: {
+    code: 'SUPPLIER_DOCUMENTATION_MISSING',
+    message: "The consignment has no reference to the supplier's release documentation.",
+    action:
+      'Enter the certificate or release-note reference from the paperwork that ' +
+      'came with the delivery.',
+  },
+  unit_receipts_rejection_reasoned: {
+    code: 'REASON_REQUIRED',
+    message: 'Refusing a consignment on arrival temperature requires a written assessment.',
+    action:
+      'Record what was measured and observed — the temperature reading, the state ' +
+      'of the coolant and the condition of the box.',
+  },
+  facilities_has_a_source_of_stock: {
+    code: 'VALIDATION_FAILED',
+    message:
+      'A facility must either collect donations or receive units from a supplier; ' +
+      'one configured for neither could never hold stock.',
+    action: 'Enable collection, external receipt, or both for this facility.',
+  },
+  external_suppliers_code_format: {
+    code: 'VALIDATION_FAILED',
+    message:
+      'A supplier code must be 2 to 24 characters, upper case, digits, hyphen or underscore.',
+    action: 'Shorten the code or remove the unsupported characters.',
+  },
+  external_suppliers_code_key: {
+    code: 'DUPLICATE_IDENTIFIER',
+    message: 'A supplier with this code is already registered at this facility.',
+    action: 'Use the existing supplier, or choose a different code.',
+  },
+
+  // --- Modules M2-M4 (migration 0012 triggers and existing keys) ---------
+  // The triggers raise with USING CONSTRAINT so they land here rather than as
+  // a generic integrity refusal.
+  donations_initial_state: {
+    code: 'ILLEGAL_STATE_TRANSITION',
+    message: 'A donation must be recorded as in progress or collected when it is created.',
+    action: 'Record the donation first; processing and discard are recorded as later steps.',
+  },
+  donations_donor_not_deferred: {
+    code: 'DONOR_DEFERRED',
+    message: 'This donor has an active deferral.',
+    action:
+      'Do not collect. If a clinician has decided collection is safe, record a reasoned override (donor:defer:override).',
+  },
+  test_results_result_immutable: {
+    code: 'ILLEGAL_STATE_TRANSITION',
+    message: 'A recorded test result cannot be edited.',
+    action:
+      'Amend it instead: the original is kept, and the correction supersedes it with a reason.',
+  },
+  test_results_verification_transition: {
+    code: 'ILLEGAL_STATE_TRANSITION',
+    message: 'This result has already been verified or rejected.',
+    action: 'To correct it, amend the result; the verification already recorded stands.',
+  },
+  test_results_live_donation_key: {
+    code: 'RESULT_ALREADY_RECORDED',
+    message: 'A result for this test is already recorded on this donation.',
+    action: 'To correct it, amend the existing result rather than recording a second one.',
+  },
+  blood_units_not_from_reactive_donation: {
+    code: 'BLOCKING_TEST_RESULT',
+    message: 'Components cannot be prepared from a donation with a reactive mandatory marker.',
+    action: 'Discard the donation and follow the reactive-donor procedure.',
+  },
+  blood_units_not_from_discarded_donation: {
+    code: 'ILLEGAL_STATE_TRANSITION',
+    message: 'Components cannot be prepared from a discarded donation.',
+    action: 'Check the donation identification number on the bag.',
+  },
+  blood_units_expiry_never_extended: {
+    code: 'EXPIRY_EXTENSION_FORBIDDEN',
+    message: "Processing can only shorten a unit's shelf life, never extend it.",
+    action: 'Check the product and the modification; the original expiry stands.',
+  },
+  unit_modifications_no_expiry_extension: {
+    code: 'EXPIRY_EXTENSION_FORBIDDEN',
+    message: "Processing can only shorten a unit's shelf life, never extend it.",
+    action: 'Check the product and the modification; the original expiry stands.',
+  },
+  blood_units_group_fixed_after_release: {
+    code: 'ILLEGAL_STATE_TRANSITION',
+    message: "A released unit's blood group cannot be changed.",
+    action: 'Quarantine the unit and raise a deviation for investigation.',
+  },
+  blood_units_discard_approved: {
+    code: 'ILLEGAL_STATE_TRANSITION',
+    message: 'A unit can only be discarded through an approved discard request.',
+    action: 'Request the discard; a second person approves it.',
+  },
+  unit_discards_open_per_unit: {
+    code: 'DUPLICATE_IDENTIFIER',
+    message: 'A discard request is already open for this unit.',
+    action: 'Approve or reject the open request instead of raising another.',
+  },
+  // --- Stock counts (migration 0016) ---------------------------------------
+  stock_counts_one_open_per_facility: {
+    code: 'STOCK_COUNT_ALREADY_OPEN',
+    message: 'A stock count is already in progress at this facility.',
+    action: 'Join the count in progress, or complete or abandon it before starting another.',
+  },
+  stock_counts_reconciler_independent: {
+    code: 'SAME_ACTOR_FORBIDDEN',
+    message: 'A stock count must be reconciled by someone who did not count it (SOD-10).',
+    action: 'Refer the reconciliation to a quality officer or administrator who did not count.',
+  },
+  stock_counts_status_transition: {
+    code: 'STOCK_COUNT_NOT_OPEN',
+    message: 'This stock count has already moved on and cannot go back.',
+    action: 'Refresh the count to see where it stands.',
+  },
+  stock_counts_closed_immutable: {
+    code: 'STOCK_COUNT_NOT_OPEN',
+    message: 'This stock count is closed. Its record cannot change.',
+    action: 'Start a new count if the shelf needs counting again.',
+  },
+  stock_count_lines_count_open: {
+    code: 'STOCK_COUNT_NOT_OPEN',
+    message: 'This stock count is no longer taking scans.',
+    action: 'Start a new count if the shelf needs counting again.',
+  },
+  stock_count_lines_append_only: {
+    code: 'ILLEGAL_STATE_TRANSITION',
+    message: 'A counted line is evidence and cannot be changed or removed.',
+    action: 'Record what you found in the reconciliation note instead.',
+  },
+  stock_count_lines_unit_once: {
+    code: 'UNIT_ALREADY_COUNTED',
+    message: 'This unit has already been counted in this stock count.',
+    action: 'Count the next bag. If it was found in two places, tell the quality officer.',
+  },
+  stock_count_lines_identifier_once: {
+    code: 'UNIT_ALREADY_COUNTED',
+    message: 'This label has already been recorded in this stock count.',
+    action: 'Count the next bag.',
+  },
+  stock_count_lines_within_scope: {
+    code: 'VALIDATION_FAILED',
+    message: 'That location is outside the area this count covers.',
+    action: 'Choose a location inside the count’s area.',
+  },
+  blood_units_not_into_running_excursion: {
+    code: 'STORAGE_LOCATION_UNSUITABLE',
+    message:
+      'That device is out of range: its excursion is still running, so a bag put there now would be exposed.',
+    action: 'Choose another store. Use this one only after a reading inside its range.',
+  },
+  temperature_excursions_units_dispositioned: {
+    code: 'EXCURSION_UNITS_PENDING',
+    message: 'This excursion still has affected units with no disposition.',
+    action: 'Record retained, discarded or quarantined for every affected unit, then close it.',
+  },
+  unit_temperature_excursion_unresolved: {
+    code: 'TEMPERATURE_EXCURSION_UNRESOLVED',
+    message: 'This unit was exposed to a temperature excursion that has not been reviewed.',
+    action: 'A reviewer must disposition the unit on the excursion before it can be used.',
+  },
+  donors_national_id_key: {
+    code: 'DUPLICATE_IDENTIFIER',
+    message: 'A donor with this national identifier is already registered at this facility.',
+    action:
+      'Search for the existing donor record and use it. Records are never merged automatically.',
+  },
+  blood_units_number_key: {
+    code: 'DUPLICATE_IDENTIFIER',
+    message: 'A unit with this number is already in the system.',
+    action:
+      'Scan the bag again. If the number really is a duplicate, quarantine the bag and raise a deviation.',
+  },
 };
 
 export function translateDatabaseError(error: unknown): AppError {

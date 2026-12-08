@@ -1,7 +1,7 @@
 # Implementation Roadmap — Section 2 and beyond
 
-**Version:** 1.0.0
-**Last updated:** 2026-11-21
+**Version:** 1.2.0
+**Last updated:** 2026-11-29
 **Prerequisite:** Section 1 complete (this foundation)
 
 ---
@@ -10,41 +10,54 @@
 
 Before planning what comes next, what is actually in place:
 
-| Built and verified                                                             | Where                                       |
-| ------------------------------------------------------------------------------ | ------------------------------------------- |
-| 63-table schema with 593 constraints, 212 RLS policies                         | `apps/api/src/db/migrations/`               |
-| 53 safety-invariant probes, all passing against real PostgreSQL                | `npm run db:verify`                         |
-| Release gate and issue gate, enforced in the database                          | `0010_safety_invariants.sql`                |
-| Unit state machine as queryable data                                           | `unit_status_transitions`                   |
-| Permission catalogue (118 permissions), role matrix, 32 conformance tests      | `packages/contracts/`                       |
-| Facility and hospital isolation, probed as `haemos_app`                        | `0009_row_level_security.sql`               |
-| Identifier generation and MOD 37-2 check characters, 28 tests                  | `packages/contracts/src/identifiers.ts`     |
-| Error hierarchy with actionable invariant messages                             | `apps/api/src/core/errors.ts`               |
-| PHI-redacting logger, with redaction tested                                    | `apps/api/src/core/logger.ts`               |
-| Request pipeline: correlation, auth, authz, RLS scoping                        | `apps/api/src/server.ts`                    |
-| Deny-by-default route registration (a route with no decision aborts boot)      | `apps/api/src/plugins/authorization.ts`     |
-| Transaction helper applying RLS context + retry on serialisation failure       | `apps/api/src/db/client.ts`                 |
-| Separation-of-duties guards, 24 tests                                          | `apps/api/src/core/separation-of-duties.ts` |
-| Migration runner: one transaction each, advisory-locked, checksum-guarded      | `apps/api/src/db/migrate.ts`                |
-| Idempotent seeder, verified twice-through                                      | `apps/api/src/db/seed/`                     |
-| Two frontend shells, portal-scoped client, barcode scanner hook                | `apps/web-*/`                               |
-| CI: format, typecheck, lint, 72 tests, build, real-PostgreSQL migration, audit | `.github/workflows/ci.yml`                  |
+| Built and verified                                                              | Where                                       |
+| ------------------------------------------------------------------------------- | ------------------------------------------- |
+| 65-table schema with 612 constraints, 222 RLS policies                          | `apps/api/src/db/migrations/`               |
+| 80 safety-invariant probes, all passing against real PostgreSQL                 | `npm run db:verify`                         |
+| Release gate and issue gate, enforced in the database                           | `0010_safety_invariants.sql`                |
+| Unit state machine as queryable data                                            | `unit_status_transitions`                   |
+| Permission catalogue (133 permissions), role matrix, 32 conformance tests       | `packages/contracts/`                       |
+| Facility and hospital isolation, probed as `haemos_app`                         | `0009_row_level_security.sql`               |
+| Identifier generation and MOD 37-2 check characters, 28 tests                   | `packages/contracts/src/identifiers.ts`     |
+| Error hierarchy with actionable invariant messages                              | `apps/api/src/core/errors.ts`               |
+| PHI-redacting logger, with redaction tested                                     | `apps/api/src/core/logger.ts`               |
+| Request pipeline: correlation, auth, authz, RLS scoping                         | `apps/api/src/server.ts`                    |
+| Deny-by-default route registration (a route with no decision aborts boot)       | `apps/api/src/plugins/authorization.ts`     |
+| Transaction helper applying RLS context + retry on serialisation failure        | `apps/api/src/db/client.ts`                 |
+| Separation-of-duties guards, 22 tests                                           | `apps/api/src/core/separation-of-duties.ts` |
+| Development identity stub: real grants per role, refused in production          | `apps/api/src/dev/`                         |
+| Migration runner: one transaction each, advisory-locked, checksum-guarded       | `apps/api/src/db/migrate.ts`                |
+| Idempotent seeder, verified twice-through                                       | `apps/api/src/db/seed/`                     |
+| Web app on demo data (writes nothing), gates as pure functions, scanner hook    | `apps/web/`                                 |
+| CI: format, typecheck, lint, 405 tests, build, real-PostgreSQL migration, audit | `.github/workflows/ci.yml`                  |
 
 **What is deliberately not built:** any operational module. No donor can be
 registered yet, because `donors` has no routes. That is the correct state for
 end of Section 1 — the foundation is proven, the modules are next.
 
 **One thing to know before you start.** `apps/api/src/index.ts` wires a token
-verifier that _throws_. Authentication fails closed until M1 replaces it. A stub
-that accepted tokens would be far worse than one that accepts none.
+verifier that _throws_, so real authentication fails closed until M1 replaces
+it, and M1 is now built last. A verifier that accepted any token would be far
+worse than one that accepts none. Development runs use the identity stub
+instead (`DEV_AUTH_STUB=true`). It acts as a seeded user per role, and
+authorisation, separation of duties and RLS scoping all still run. It cannot
+start in production.
 
 ---
 
 ## 2. Sequencing principle
 
-Modules are ordered so that **each one can be used by real staff when it ships**,
-rather than by dependency convenience. The test is: at the end of this module,
-can somebody do their actual job with it?
+Modules are ordered so that **each one completes a piece of somebody's real
+job**, rather than by dependency convenience. The test is: at the end of this
+module, could somebody do their actual job with it?
+
+**Identity & Access (M1) is built last.** M2 to M9 are built and accepted
+against the development identity stub, which gives every request a real context
+for a seeded user per role. A 403 in development is a real 403, and nothing
+built on the stub needs rewriting when login lands. The cost is that the stub
+cannot run in production: **no module reaches real staff, and no pilot starts,
+until M1 ships.** Until then, "could do their job" means demonstrable end to end
+in development.
 
 That forces one unusual choice — the request-to-issue path (M6) comes _after_
 inventory (M4) and _before_ the hospital portal (M5)'s full build. The blood bank
@@ -52,73 +65,37 @@ must be able to fulfil a telephoned request before hospitals are invited to
 submit their own, because otherwise the first portal request arrives with no
 workflow behind it.
 
+This ordering is for a **collecting** blood bank. A hospital transfusion
+laboratory needs M1, M4 (including `FR-RCV` receipt), M6 and M9 — it never
+collects, so M2 and M3 do not apply to it, and it can pilot once M4, M6 and M1
+exist. See PRD §4.4 and [ADR-0009](./adr/0009-unit-provenance.md).
+
 ```
-M1 Identity & Access          ──> everything
 M2 Donor & Donation           ──> M3
 M3 Testing & Components       ──> M4   (the release gate becomes reachable)
 M4 Inventory & Cold Chain     ──> M6
 M6 Request → Issue            ──> M5   (fulfilment exists before hospitals ask)
 M5 Hospital Portal            ──> M8
-M7 Traceability & Audit UI    ──  cross-cutting; surfaces what M1-M6 recorded
+M7 Traceability & Audit UI    ──  cross-cutting; surfaces what M2-M6 recorded
 M8 Notifications              ──  cross-cutting
-M9 Reporting                  ──  last; needs real data to be worth building
+M9 Reporting                  ──  late; needs real data to be worth building
+M1 Identity & Access          ──  last; replaces the identity stub, then pilot
 ```
 
 ---
 
-## 3. Module M1 — Identity & Access
-
-**Delivers:** staff can sign in, with MFA, and the permission system is live.
-
-**Why first:** every other module's routes need `authenticate` to work. It is
-also the only module whose absence currently fails closed.
-
-### Scope
-
-| Area            | Work                                                                                           |
-| --------------- | ---------------------------------------------------------------------------------------------- |
-| Credentials     | Argon2id hashing (`@node-rs/argon2`, already a dependency), policy, history, breach-list check |
-| MFA             | TOTP enrol/verify, replay guard via `mfa_credentials.last_counter`, recovery codes             |
-| Tokens          | Ed25519 signing, 15-minute access token, rotating opaque refresh token                         |
-| Reuse detection | A replayed refresh token revokes the whole `family_id` and alerts                              |
-| Sessions        | Per-request validation, idle and absolute expiry, immediate revocation                         |
-| Lockout         | Threshold, backoff, `login_attempts` recording                                                 |
-| Users & roles   | CRUD, assignment with `effective_from`/`effective_to`, `permissions_version` bump              |
-| Elevation       | Break-glass grant, time-boxed, raising a quality review                                        |
-| Facility switch | Re-issue the token with a new active facility                                                  |
-| Bootstrap       | First-administrator creation, interactive, no default credential                               |
-
-### Acceptance tests
-
-- A deactivated user's next request fails, with no wait for token expiry.
-- A role revocation invalidates the existing token via `permissions_version`.
-- A hospital token on an internal route is rejected on **audience**, before
-  authorisation runs.
-- A replayed refresh token revokes the family and raises an alert.
-- A user cannot grant a permission they do not hold (SOD-8).
-- A service principal cannot be assigned a clinical role (already enforced by
-  trigger; assert through the API).
-- Every route in the application declares a permission — boot fails otherwise.
-
-### Notes that will save time
-
-**No default administrator account, ever.** Bootstrap is an interactive CLI that
-creates the first `system_admin` with a generated password shown once and
-`must_change_password = true`. A seeded default credential in a healthcare
-system is a vulnerability with a long half-life.
-
-**Decide OD-10 (PHI key custody) during this module.** It is the one open
-decision whose mishandling is unrecoverable, and M1 is when key loading first
-matters.
-
-**Effort:** 3–4 weeks.
-
----
-
-## 4. Module M2 — Donor & Donation
+## 3. Module M2 — Donor & Donation
 
 **Delivers:** a donor can be registered, screened, deferred, and a donation
 recorded with a printed, scanned-back label.
+
+> **Status (2026-11-29): built, API and UI.** Registration with duplicate
+> detection by blind index (refusals list the candidate records), consent,
+> screening as the assessor's recorded decision, deferrals in the facility's
+> time zone with an inclusive end date, donations with an audited override and
+> quality review, and the DIN label. Rules in migration 0012 (MOD- probes).
+> **Not built:** collection sessions; adverse reactions and consent withdrawal
+> have API routes but no screen.
 
 ### Scope
 
@@ -153,15 +130,28 @@ recorded with a printed, scanned-back label.
 first written in this module. Build the crypto helper and its key-rotation path
 now, while there are zero rows, rather than later with a million.
 
+**Settle OD-10 (PHI key custody) before building the crypto helper.** It is the
+one open decision whose mishandling is unrecoverable, and with login built last,
+this module, not M1, is where key loading first matters.
+
 **Effort:** 4–5 weeks.
 
 ---
 
-## 5. Module M3 — Testing & Components
+## 4. Module M3 — Testing & Components
 
 **Delivers:** results are recorded and verified, components are prepared, and
 **the release gate becomes reachable**. This is the module where the product
 starts being a safety system rather than a database.
+
+> **Status (2026-11-29): built, API and UI.** Results recorded by one person
+> and verified by another (SOD-1, in the application and the database);
+> amendments supersede and never overwrite; group discrepancies against the
+> donor's history block release until resolved; components are prepared into
+> quarantine, labelled by the system and scanned back; release is refused to
+> anyone who recorded, verified or prepared the evidence (SOD-3). The gate is
+> `app.unit_release_blockers`, and the web shows its blockers in the API's
+> words. **Not built:** splitting and pooling.
 
 ### Scope
 
@@ -206,24 +196,43 @@ and answering it well removes most of the support load.
 
 ---
 
-## 6. Module M4 — Inventory & Cold Chain
+## 5. Module M4 — Inventory & Cold Chain
 
 **Delivers:** physical custody is tracked, stock is countable, and the cold chain
 is evidenced.
 
+> **Status (2026-11-29): built, API and UI.** Moves,
+> quarantine, recall and two-person discard (SOD-6); the expiry sweep, as the
+> system, with ledger and audit; manual temperature readings that open an
+> excursion and hold every unit in the device until a person records a
+> disposition for each; receipt from registered suppliers into quarantine,
+> released only after a confirmatory group here. Migration 0014 closes a gap
+> found by driving the UI: no unit can be placed in a device whose excursion
+> is still running, every out-of-range reading records the units present, and
+> a device that goes out of range again opens a new excursion. Migration 0015
+> refuses both paths under REPEATABLE READ, where the lock would not help.
+> Stock counts followed the same day (migration 0016): scan-driven, one open
+> count per facility, every variance explained by the person holding the bag
+> before it is recorded, every bag nobody found withdrawn from issuable stock
+> at completion (location unknown) with a quality review, and reconciliation
+> by someone who took no part (SOD-10, new). **Not built:** inter-facility
+> transfers, datalogger ingestion (the database already records exposure for
+> any reading linked to an excursion), look-back.
+
 ### Scope
 
-| Area         | Work                                                                         |
-| ------------ | ---------------------------------------------------------------------------- |
-| Locations    | Hierarchy management, labels, quarantine-store flags                         |
-| Movements    | Scan-driven relocation, the ledger, lifecycle history view                   |
-| Availability | Internal detail view, FEFO ordering, expiry horizons                         |
-| Expiry       | The sweep job, horizon alerts                                                |
-| Stock counts | Scan-based counting, variance reporting, reasoned reconciliation             |
-| Quarantine   | Quarantine, unquarantine, discard request/approve with SOD-6                 |
-| Temperature  | Manual entry, excursion detection, affected-unit identification, disposition |
-| Transfers    | Despatch/receive, in-transit ownership by neither side                       |
-| Scanning     | The scanner hook wired into every inventory screen                           |
+| Area         | Work                                                                                                                      |
+| ------------ | ------------------------------------------------------------------------------------------------------------------------- |
+| Locations    | Hierarchy management, labels, quarantine-store flags                                                                      |
+| Movements    | Scan-driven relocation, the ledger, lifecycle history view                                                                |
+| Availability | Internal detail view, FEFO ordering, expiry horizons                                                                      |
+| Expiry       | The sweep job, horizon alerts                                                                                             |
+| Stock counts | Scan-based counting, variance reporting, reasoned reconciliation                                                          |
+| Quarantine   | Quarantine, unquarantine, discard request/approve with SOD-6                                                              |
+| Temperature  | Manual entry, excursion detection, affected-unit identification, disposition                                              |
+| Transfers    | Despatch/receive, in-transit ownership by neither side                                                                    |
+| Scanning     | The scanner hook wired into every inventory screen                                                                        |
+| **Receipt**  | Supplier register, consignment booking-in, arrival cold chain, confirmatory grouping, provenance-aware release (`FR-RCV`) |
 
 ### Acceptance tests
 
@@ -238,8 +247,30 @@ is evidenced.
 - An in-transit unit appears in neither facility's availability (SI-11).
 - `blood_units.status` reconciles with the ledger — the integrity check finds no
   drift.
+- A received unit cannot be released without supplier documentation, an
+  accepted arrival cold chain and (where required) a verified confirmatory
+  group — each refusal naming which one is outstanding.
+- A received unit whose confirmatory group contradicts its label cannot be
+  released, however the facility is configured.
+- Whoever booked a consignment in cannot release its units.
+- A received unit appears in the look-back trace, terminating at the supplier.
+- A transfusion laboratory configured not to collect cannot record a donation,
+  and a collecting-only facility cannot book a consignment in.
 
 ### Notes
+
+**M4 is the whole product for a hospital transfusion laboratory.** That profile
+collects nothing, so M2 and M3 never apply to it: its stock arrives already
+tested and released. The `FR-RCV` work in this module is what makes that
+deployment possible at all, and it is why such a site needs nothing from M2 or
+M3. See
+[ADR-0009](./adr/0009-unit-provenance.md), and settle OD-13 before this module
+ships to such a site.
+
+**Do not let the external path grow its own issue code.** Provenance branches
+in exactly one function, `app.unit_release_blockers`. The issue gate does not
+mention it and must not start to: a second route through the issue window is a
+second place for SI-2, SI-4, SI-5 and SI-7 to be got wrong.
 
 **The expiry sweep's _failure_ must be loud.** A silent sweep failure means
 expired units showing as available, which is a direct patient-safety issue.
@@ -249,7 +280,7 @@ Alert on the job not completing, not merely on it erroring.
 
 ---
 
-## 7. Module M6 — Request → Issue
+## 6. Module M6 — Request → Issue
 
 **Delivers:** the safety-critical core. A request becomes crossmatched, reserved,
 authorised and issued units.
@@ -306,7 +337,7 @@ API surfaces it correctly rather than crashing.
 
 ---
 
-## 8. Module M5 — Hospital Portal
+## 7. Module M5 — Hospital Portal
 
 **Delivers:** registered hospitals self-serve availability and submit requests.
 
@@ -333,8 +364,8 @@ automatically so new ones are covered without anyone remembering:
   list _or_ by direct id (already RLS-proven; assert through the API).
 - Availability excludes quarantined, reserved, expired and in-transit units.
 - A hospital cannot change a request's urgency.
-- A suspended hospital cannot authenticate or transact; its history remains.
-- A pending (unapproved) hospital cannot authenticate.
+- A suspended hospital cannot transact; its history remains. (That it cannot
+  authenticate is an M1 test, because M5 is built against the identity stub.)
 - An uploaded file is not downloadable until the scan passes.
 - The union of all hospital-role permissions equals `PORTAL_ENVELOPE` exactly.
 
@@ -348,7 +379,7 @@ place; keep them that way.
 
 ---
 
-## 9. Module M7 — Traceability & Audit UI
+## 8. Module M7 — Traceability & Audit UI
 
 **Delivers:** the recorded history becomes usable by an inspector.
 
@@ -378,7 +409,7 @@ surfaces it.
 
 ---
 
-## 10. Module M8 — Notifications
+## 9. Module M8 — Notifications
 
 **Delivers:** people find out things without being told by telephone.
 
@@ -407,10 +438,11 @@ surfaces it.
 
 ---
 
-## 11. Module M9 — Reporting
+## 10. Module M9 — Reporting
 
-**Delivers:** the operational picture. Last, because reports built before real
-data exists are reports nobody wanted.
+**Delivers:** the operational picture. Late, because reports built before real
+data exists are reports nobody wanted. With login built last, even M9 comes
+before any production data, so expect to revise it after the pilot.
 
 ### Scope
 
@@ -440,18 +472,77 @@ is also part of how "no automated clinical decision-making" is enforced
 
 ---
 
+## 11. Module M1 — Identity & Access
+
+**Delivers:** staff can sign in, with MFA, and the permission system is live.
+
+**Why last:** login was deferred so the operational modules could be built, and
+seen, first. Until it lands, development runs use the identity stub in
+`apps/api/src/dev/`, which supplies a real `RequestContext` for a seeded user
+per role, so every module is built against real authorisation, separation of
+duties, RLS and audit. Replacing it is a wiring change: delete the
+`DEV_AUTH_STUB` branch in `server.ts` and the `dev/` directory. The real plugin
+decorates the same `app.authenticate` with the same context shape, so nothing
+above it changes.
+
+**What last costs:** three independent barriers refuse the stub in production,
+so nothing reaches real staff until this module ships. It is still the only
+module whose absence fails closed.
+
+### Scope
+
+| Area            | Work                                                                                           |
+| --------------- | ---------------------------------------------------------------------------------------------- |
+| Credentials     | Argon2id hashing (`@node-rs/argon2`, already a dependency), policy, history, breach-list check |
+| MFA             | TOTP enrol/verify, replay guard via `mfa_credentials.last_counter`, recovery codes             |
+| Tokens          | Ed25519 signing, 15-minute access token, rotating opaque refresh token                         |
+| Reuse detection | A replayed refresh token revokes the whole `family_id` and alerts                              |
+| Sessions        | Per-request validation, idle and absolute expiry, immediate revocation                         |
+| Lockout         | Threshold, backoff, `login_attempts` recording                                                 |
+| Users & roles   | CRUD, assignment with `effective_from`/`effective_to`, `permissions_version` bump              |
+| Elevation       | Break-glass grant, time-boxed, raising a quality review                                        |
+| Facility switch | Re-issue the token with a new active facility                                                  |
+| Bootstrap       | First-administrator creation, interactive, no default credential                               |
+
+### Acceptance tests
+
+- A deactivated user's next request fails, with no wait for token expiry.
+- A role revocation invalidates the existing token via `permissions_version`.
+- A hospital token on an internal route is rejected on **audience**, before
+  authorisation runs.
+- A suspended or pending (unapproved) hospital cannot authenticate. These move
+  here from M5, which is built against the stub.
+- A replayed refresh token revokes the family and raises an alert.
+- A user cannot grant a permission they do not hold (SOD-8).
+- A service principal cannot be assigned a clinical role (already enforced by
+  trigger; assert through the API).
+- Every route in the application declares a permission — boot fails otherwise.
+- The identity stub and its `server.ts` branch are deleted, and nothing in a
+  production build refers to `DEV_AUTH_STUB`.
+
+### Notes that will save time
+
+**No default administrator account, ever.** Bootstrap is an interactive CLI that
+creates the first `system_admin` with a generated password shown once and
+`must_change_password = true`. A seeded default credential in a healthcare
+system is a vulnerability with a long half-life.
+
+**Effort:** 3–4 weeks.
+
+---
+
 ## 12. Indicative schedule
 
 | Phase     | Modules                                     | Weeks | Cumulative |
 | --------- | ------------------------------------------- | ----- | ---------- |
 | Section 1 | Foundation                                  | —     | complete   |
-| Phase A   | M1                                          | 3–4   | 4          |
-| Phase B   | M2, M3                                      | 9–11  | 15         |
-| Phase C   | M4                                          | 4–5   | 20         |
-| Phase D   | M6                                          | 6–7   | 27         |
-| Phase E   | M5                                          | 4–5   | 32         |
-| Phase F   | M7, M8                                      | 5–7   | 39         |
-| Phase G   | M9                                          | 3–4   | 43         |
+| Phase A   | M2, M3                                      | 9–11  | 11         |
+| Phase B   | M4                                          | 4–5   | 16         |
+| Phase C   | M6                                          | 6–7   | 23         |
+| Phase D   | M5                                          | 4–5   | 28         |
+| Phase E   | M7, M8                                      | 5–7   | 35         |
+| Phase F   | M9                                          | 3–4   | 39         |
+| Phase G   | M1                                          | 3–4   | 43         |
 | Phase H   | Hardening, UAT, validation, training, pilot | 6–8   | 51         |
 
 Roughly **12 months** to a validated pilot with a small team. The last phase is
@@ -459,15 +550,17 @@ not padding: a healthcare deployment needs documented validation, staff
 training, a rehearsed paper fallback and a parallel-run period before paper
 stops.
 
-### Two useful intermediate milestones
+### Useful intermediate milestones
 
-- **After M4**, the blood bank can run its _internal_ operation end to end —
-  donor to released, stored, countable stock — with hospital requests still
-  arriving by telephone and entered by staff. That is a genuinely useful system
-  and a good point to pilot.
-- **After M6**, the full clinical pathway works. This is the point at which
-  parallel running against paper should begin, and it should run for at least
-  one full cycle of the longest-lived component before paper is retired.
+- **After M4** (reached 2026-11-29), the blood bank's
+  _internal_ operation works end to end — donor to released, stored stock —
+  with hospital requests still arriving by telephone and entered by staff. It runs only in development until M1
+  ships, so this is the point to put it in front of the staff who will use it,
+  not to pilot it.
+- **After M6**, the full clinical pathway works, in development.
+- **After M1**, it can run for real. Parallel running against paper begins here,
+  and should run for at least one full cycle of the longest-lived component
+  before paper is retired.
 
 ---
 
@@ -500,19 +593,29 @@ A module is done when **all** of these hold:
 | Invariant tests written after the feature   | A test written after the fact tends to assert what the code does, not what the rule is               | Write the violation-attempt test first                      |
 | Permission drift                            | A new route without a permission, or a quietly widened portal envelope                               | Both already fail the build; keep those assertions          |
 | The paper fallback going unrehearsed        | NFR-25 is the plan for total unavailability, and an unrehearsed plan is not a plan                   | Rehearse it during Phase H, with the staff who would use it |
-| OD-10 (key custody) drifting                | Losing the PHI key is unrecoverable                                                                  | Resolve during M1, not later                                |
+| OD-10 (key custody) drifting                | Losing the PHI key is unrecoverable                                                                  | Resolve before M2 encrypts anything, not later              |
 | Clinical parameters left at seeded defaults | Shelf lives and the test panel are seeded with a warning, and a warning is easy to ignore            | Gate M3's completion on OD-04 and OD-05 being signed off    |
 
 ---
 
 ## 15. Immediately next
 
-1. Resolve **OD-10** (PHI key custody) — the only unrecoverable item.
-2. Start **M1**, beginning with the token service and session store, replacing
-   the fail-closed stub in `apps/api/src/index.ts`.
-3. Put **OD-01, OD-04, OD-05** in front of the medical director and laboratory
-   manager now; M3 needs the answers in roughly eight weeks.
-4. Stand up a real PostgreSQL instance and run
+M2, M3 and M4 are built (see their status notes). Next:
+
+1. Resolve **OD-10** (PHI key custody) before any real donor is registered: M2
+   now encrypts PHI, and the development key in `apps/api/.data` is not a
+   production key.
+2. Put the M2–M4 screens in front of the staff who will use them, driving the
+   DEV IDENTITY band through each role. This is the "after M4" milestone.
+3. Watch the first CI run of `exposure-contention.test.ts`: it tests 0014's
+   device lock with two real connections, and has not yet run anywhere —
+   PGlite runs one connection and no PostgreSQL server was available locally.
+4. Decide the last M4 leftover (inter-facility transfers) before or after **M6**.
+   Stock counts are built; their scan-versus-completion race serialises on the
+   count row lock and, like 0014, deserves a two-connection test in CI.
+5. Put **OD-01, OD-04, OD-05** in front of the medical director and laboratory
+   manager if not already answered.
+6. Stand up a real PostgreSQL instance and run
    `npm run db:migrate && npm run db:seed` against it, to confirm the migrations
    behave identically on a real server as on PGlite. (CI already does this on
    every push; doing it once locally is still worth the ten minutes.)

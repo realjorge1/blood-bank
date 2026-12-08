@@ -6,15 +6,17 @@
   "description": "Haemos API — the single authoritative writer to the blood bank database.",
   "main": "dist/index.js",
   "scripts": {
-    "dev": "tsx watch src/index.ts",
+    "dev": "tsx watch src/dev/serve.ts",
     "build": "tsc -p tsconfig.build.json",
     "start": "node dist/index.js",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "test:watch": "vitest",
+    "test:contention": "vitest run tests/exposure-contention.test.ts",
     "db:migrate": "tsx src/db/migrate.ts",
     "db:verify": "tsx src/db/verify.ts",
-    "db:seed": "tsx src/db/seed/index.ts"
+    "db:seed": "tsx src/db/seed/index.ts",
+    "dev:pg": "tsx watch src/index.ts"
   },
   "dependencies": {
     "@fastify/cookie": "^11.0.1",

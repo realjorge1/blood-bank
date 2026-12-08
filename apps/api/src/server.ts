@@ -27,11 +27,15 @@ import { authorizationPlugin } from './plugins/authorization.js';
 import { authenticationPlugin, type AuthenticationDeps } from './plugins/authentication.js';
 import { devAuthenticationPlugin, type DevUser } from './dev/dev-authentication.js';
 import { healthRoutes, type HealthDeps } from './modules/health/routes.js';
+import { registerModules } from './modules/registry.js';
+import type { ModuleDeps } from './modules/shared.js';
 
 export interface BuildServerDeps {
   readonly config: AppConfig;
   readonly auth: AuthenticationDeps;
   readonly health: HealthDeps;
+  /** The database and PHI crypto every operational module is built with. */
+  readonly modules: ModuleDeps;
   /**
    * Supplied only when `config.DEV_AUTH_STUB` is set. Resolves a seeded
    * development user for a role key. See dev/dev-authentication.ts.
@@ -177,7 +181,7 @@ export async function buildServer(deps: BuildServerDeps) {
   // --- 4. Rate limiting --------------------------------------------------
   await app.register(rateLimit, {
     global: true,
-    max: 600,
+    max: config.RATE_LIMIT_PER_MINUTE,
     timeWindow: '1 minute',
     // Per-user where authenticated, per-IP otherwise. Keying solely on IP
     // would let one busy NAT-ed hospital exhaust the budget for all of them.
@@ -196,8 +200,10 @@ export async function buildServer(deps: BuildServerDeps) {
     async (internal) => {
       await registerAuth(internal, 'internal');
       await internal.register(healthRoutes(deps.health));
-      // Section 2 modules register here: donors, donations, units, inventory,
-      // requests, compatibility, reservations, issuance, audit, reports.
+      // Section 2 modules: M2 donors and donations, M3 testing and
+      // components, M4 inventory, cold chain and external receipt. M6
+      // (requests, compatibility, reservations, issue) registers here next.
+      await registerModules(internal, deps.modules);
     },
     { prefix: '/api/v1' },
   );

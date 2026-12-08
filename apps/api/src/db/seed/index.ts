@@ -411,6 +411,26 @@ async function seedFacility(
     }
   }
 
+  // --- Confirmatory grouping on a received unit ----------------------------
+  // Subject is the unit, not a donation: an external unit has no donation here
+  // (ADR-0009). This is the assay the external release gate looks for, and it
+  // is matched by category and subject rather than by this code, so a facility
+  // may rename it. It is deliberately NOT a test_panel_members row — the panel
+  // is keyed by donation_kind and describes donation testing.
+  //
+  // Whether a confirmatory group is mandatory is per-facility
+  // (facilities.external_group_confirmation_required, default true) and the
+  // policy question is OD-13.
+  await client.query(
+    `INSERT INTO test_definitions
+       (facility_id, code, name, category, subject_kind,
+        is_mandatory_for_release, requires_verification)
+     VALUES ($1, 'ABO_RH_CONFIRM', 'ABO/Rh confirmatory group on received unit',
+             'abo_rh_grouping', 'unit', false, true)
+     ON CONFLICT (facility_id, code) DO UPDATE SET name = EXCLUDED.name`,
+    [facilityId],
+  );
+
   // --- Reason codes --------------------------------------------------------
   // Shared across facilities (facility_id NULL) so reporting is comparable.
   const reasons: Array<{

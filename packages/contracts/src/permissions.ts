@@ -175,6 +175,23 @@ const UNIT = [
   define('unit:discard:request', 'Request discard of a unit', { reason: true }),
   define('unit:discard:approve', 'Approve a discard', { reason: true, secondActor: true }),
   define('unit:recall', 'Raise a recall or look-back block', { reason: true }),
+  // Booking in a consignment is a custody act, not a clinical one: it records
+  // what physically arrived and in what condition. The decision to trust it
+  // and pass the units into stock remains `unit:release`, which is clinical
+  // and held by two roles only. SOD-3 forbids one person doing both
+  // (migration 0011).
+  define('unit:receive:external', 'Enter units received from an external supplier'),
+] as const;
+
+// ---------------------------------------------------------------------------
+// External suppliers
+//
+// Only meaningful at a facility with receives_external_units set — a hospital
+// transfusion laboratory, or a collecting bank that also imports stock.
+// ---------------------------------------------------------------------------
+const SUPPLIER = [
+  define('supplier:read', 'View registered external blood suppliers'),
+  define('supplier:manage', 'Register, amend or suspend an external supplier'),
 ] as const;
 
 // ---------------------------------------------------------------------------
@@ -321,6 +338,7 @@ export const PERMISSIONS: readonly PermissionDefinition[] = [
   ...DONATION,
   ...TESTING,
   ...UNIT,
+  ...SUPPLIER,
   ...INVENTORY,
   ...PATIENT,
   ...REQUEST,
@@ -446,5 +464,13 @@ export const SEPARATION_OF_DUTIES: readonly SeparationRule[] = [
     actorColumn: 'reviewed_by',
     counterpartColumn: 'triggered_by',
     enforcedBy: 'CHECK quality_reviews_distinct_reviewer',
+  },
+  {
+    id: 'SOD-10',
+    description: 'A stock count is reconciled by someone who did not start, scan or complete it',
+    table: 'stock_counts',
+    actorColumn: 'reconciled_by',
+    counterpartColumn: 'started_by, completed_by, stock_count_lines.counted_by',
+    enforcedBy: 'TRIGGER stock_counts_enforce_transition (stock_counts_reconciler_independent)',
   },
 ] as const;

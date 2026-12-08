@@ -1,0 +1,498 @@
+@import 'tailwindcss';
+@import 'tw-animate-css';
+
+@custom-variant dark (&:is(.dark *));
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --font-sans: var(--font-geist-sans);
+  --font-mono: var(--font-geist-mono);
+  --color-ring: var(--ring);
+  --color-input: var(--input);
+  --color-border: var(--border);
+  --color-destructive: var(--destructive);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-accent: var(--accent);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-muted: var(--muted);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-secondary: var(--secondary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-primary: var(--primary);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-popover: var(--popover);
+  --color-card-foreground: var(--card-foreground);
+  --color-card: var(--card);
+  --color-sidebar: var(--sidebar);
+
+  /* Clinical state. Exposed to Tailwind so a badge can say
+     `text-cleared` / `bg-blocked/10` rather than carrying a raw hex. */
+  --color-cleared: var(--state-cleared);
+  --color-caution: var(--state-caution);
+  --color-blocked: var(--state-blocked);
+  --color-neutral-state: var(--state-neutral);
+
+  --color-cyber-terminal-bg: var(--cyber-terminal-bg);
+  --color-cyber-black: var(--cyber-black);
+
+  --radius-sm: calc(var(--radius) - 6px);
+  --radius-md: calc(var(--radius) - 4px);
+  --radius-lg: calc(var(--radius) - 2px);
+  --radius-xl: var(--radius);
+  --radius-2xl: calc(var(--radius) + 4px);
+}
+
+:root {
+  --radius: 0.75rem;
+
+  /* ---------------------------------------------------------------------
+     Graphite surfaces, cyan accent — deliberately NOT red.
+     ---------------------------------------------------------------------
+     The chrome is near-neutral so that the only saturated colour on a
+     screen is information: the clinical state badges and the chart marks.
+     The brand cyan is used sparingly — focus, the active section, the
+     first chart series — and red is reserved for one meaning, "blocked",
+     so a refusal can never disappear into the chrome. The single crimson
+     accent below is for the mark, nothing else.
+     --------------------------------------------------------------------- */
+  --cyber-black: #000000;
+  --cyber-dark: #0e0e10;
+  --cyber-blue-bright: #18cef2;
+  --cyber-blue: #1089bd;
+  --cyber-blue-dark: #0b4a7d;
+  --cyber-blue-glow: #38bdf8;
+  --haemo-crimson: #c81e3c;
+
+  --background: #0e0e10;
+  --foreground: #ededef;
+
+  --sidebar: #121214;
+  --card: #161618;
+  --card-foreground: #ededef;
+  --popover: #18181b;
+  --popover-foreground: #ededef;
+
+  --primary: var(--cyber-blue-bright);
+  --primary-foreground: #0e0e10;
+
+  --secondary: #232326;
+  --secondary-foreground: #ededef;
+
+  --accent: #1f1f22;
+  --accent-foreground: #ededef;
+
+  --muted: #1c1c1f;
+  --muted-foreground: #8e8e96;
+
+  --destructive: #d03b3b;
+  --border: rgba(255, 255, 255, 0.08);
+  --input: rgba(255, 255, 255, 0.1);
+  --ring: rgba(24, 206, 242, 0.55);
+
+  /* ---------------------------------------------------------------------
+     Clinical state palette — reserved, never themed, never reused as a
+     series colour.
+     ---------------------------------------------------------------------
+     Validated with the data-viz validator against the graphite card
+     surface (#161618) on 2026-11-28, and earlier against the navy
+     surfaces (#0a0c14, #111827):
+
+       contrast        PASS — all three clear 3:1
+       normal vision   PASS — worst pair ΔE 27.6
+       deuteranopia    FAIL — cleared ↔ blocked ΔE 4.1
+
+     That last line is the one that matters. To a viewer with the most
+     common form of colour blindness, "cleared" green and "blocked" red are
+     very nearly the SAME COLOUR. Roughly one man in twelve sees them that
+     way, and some of them work in laboratories.
+
+     Therefore, as an absolute rule in this app: **clinical state is carried
+     by an icon and a word, with colour as reinforcement only.** There is no
+     bare colour dot anywhere, no red/green-only cell, no legend that relies
+     on hue. See `src/components/domain/state-badge.tsx`, which is the only
+     component permitted to render these tokens, and which cannot be
+     constructed without a label.
+     --------------------------------------------------------------------- */
+  --state-cleared: #0ca30c;
+  --state-caution: #fab219;
+  --state-blocked: #d03b3b;
+  --state-neutral: #8e8e96;
+
+  /* ---------------------------------------------------------------------
+     Data marks.
+     ---------------------------------------------------------------------
+     Stock bars use ONE hue: identity lives in the row label, and an
+     eight-hue set for the blood groups could not clear the colour-blind
+     floors — nor should a blood group ever be colour-coded.
+
+     The expiry chart's two series, validated on #161618:
+       cyan #18cef2 ↔ violet #9887ef   CVD ΔE 11.8 · normal ΔE 19.9 · both ≥ 3:1
+     Neither sits near a state colour (worst series↔state normal ΔE ≥ 19.9).
+     Cyan is brighter than the validator's lightness band (L 0.79 > 0.70)
+     on purpose: darkening it into the band collapses the CVD separation to
+     5.6, and separation is the check that protects a reader. Aqua was
+     rejected — 12.1 ΔE from "cleared" green under normal vision.
+     --------------------------------------------------------------------- */
+  --data-mark: var(--cyber-blue-bright);
+  --data-mark-dim: rgba(255, 255, 255, 0.06);
+  --data-grid: rgba(255, 255, 255, 0.06);
+  --series-1: #18cef2;
+  --series-2: #9887ef;
+  --series-held: #6e6e76;
+
+  --cyber-glow-primary: rgba(24, 206, 242, 0.18);
+  --cyber-glow-strong: rgba(24, 206, 242, 0.45);
+  --cyber-terminal-bg: rgba(0, 0, 0, 0.55);
+  --cyber-text-bright: #ffffff;
+  --cyber-text-muted: rgba(237, 237, 239, 0.7);
+  --cyber-text-dim: rgba(237, 237, 239, 0.5);
+}
+
+/* The app is dark-only for now: a blood bank bench runs under dim light and
+   a bright surface at 3am is its own hazard. The class is kept so the token
+   set has somewhere to go when a light mode is selected properly, rather
+   than flipped automatically. */
+.dark {
+  --background: #0e0e10;
+  --foreground: #ededef;
+  --card: #161618;
+  --card-foreground: #ededef;
+}
+
+/* A card. One recipe for every panel, so the whole app reads as one surface
+   language: a hairline border, a faint top-lit gradient and an inner
+   highlight on the top edge, the way light falls on a raised panel. */
+@utility surface {
+  border-radius: calc(var(--radius) + 4px);
+  border: 1px solid var(--border);
+  background-color: var(--card);
+  background-image: linear-gradient(180deg, rgba(255, 255, 255, 0.025), rgba(255, 255, 255, 0));
+  box-shadow:
+    inset 0 1px 0 0 rgba(255, 255, 255, 0.04),
+    0 1px 2px 0 rgba(0, 0, 0, 0.4);
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+
+  body {
+    @apply bg-background text-foreground;
+  }
+
+  button:not(:disabled),
+  [role='button']:not(:disabled) {
+    cursor: pointer;
+  }
+
+  /* Tabular figures where a number is compared to the one above it: table
+     columns, axis ticks, ledgers. Not on a large standalone figure, where
+     equal-width digits make "121" look loose. */
+  .tnum {
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+/* --- Motion -------------------------------------------------------------
+   Every animation below is decoration. A bench under pressure should not
+   have to wait for a transition, and a vestibular disorder is not a reason
+   to be unable to read a release gate, so all of it stops on request. */
+
+@keyframes scanline {
+  0% {
+    background-position: 0 0;
+  }
+  100% {
+    background-position: 0 100%;
+  }
+}
+
+@keyframes slow-spin {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes fadeIn {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes pulse-ring {
+  0% {
+    box-shadow: 0 0 0 0 var(--cyber-glow-strong);
+  }
+  70% {
+    box-shadow: 0 0 0 10px rgba(24, 206, 242, 0);
+  }
+  100% {
+    box-shadow: 0 0 0 0 rgba(24, 206, 242, 0);
+  }
+}
+
+.animate-scanline {
+  animation: scanline 8s linear infinite;
+}
+
+.animate-slow-spin {
+  animation: slow-spin 12s linear infinite;
+}
+
+.animate-fadeIn {
+  animation: fadeIn 0.4s ease-in-out forwards;
+}
+
+.animate-pulse-ring {
+  animation: pulse-ring 2s ease-out infinite;
+}
+
+/* A new screen settling in. Short on purpose — see app/template.tsx. */
+@keyframes page-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.animate-page-in {
+  animation: page-in 180ms ease-out both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-scanline,
+  .animate-slow-spin,
+  .animate-fadeIn,
+  .animate-pulse-ring,
+  .animate-page-in,
+  [data-slot='dialog-overlay'],
+  [data-slot='dialog-content'] {
+    animation: none !important;
+  }
+
+  *,
+  *::before,
+  *::after {
+    transition-duration: 0.01ms !important;
+  }
+}
+
+/* A light travelling down the sidebar's edge. Decoration; the rail applies
+   it only under motion-safe. */
+@keyframes rail-sweep {
+  from {
+    transform: translateY(-120%);
+  }
+  to {
+    transform: translateY(calc(100vh + 100%));
+  }
+}
+
+/* --- Sidebar icon motion --------------------------------------------------
+   Each section icon has one small movement (see `motion` in
+   components/shell/sections.ts). It plays when the item is hovered or
+   focused, and once every ten seconds as a wave down the rail, top to bottom.
+   Two wrappers carry the two triggers, so a hover during the wave composes
+   with it instead of cutting it off. Decoration: under reduced motion,
+   neither plays. */
+
+@keyframes icon-tilt {
+  0% {
+    transform: rotate(0deg);
+  }
+  25% {
+    transform: rotate(-14deg);
+  }
+  55% {
+    transform: rotate(9deg);
+  }
+  80% {
+    transform: rotate(-3deg);
+  }
+  100% {
+    transform: rotate(0deg);
+  }
+}
+
+@keyframes icon-bob {
+  0% {
+    transform: translateY(0) scale(1);
+  }
+  30% {
+    transform: translateY(-3px) scale(1.06);
+  }
+  60% {
+    transform: translateY(1px) scale(0.98);
+  }
+  100% {
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes icon-pop {
+  0% {
+    transform: scale(1);
+  }
+  30% {
+    transform: scale(1.18);
+  }
+  60% {
+    transform: scale(0.94);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
+/* The same three movements inside a ten-second cycle: the motion takes the
+   first 6.5% (650 ms) and the icon rests for the remainder. */
+@keyframes icon-wave-tilt {
+  0% {
+    transform: rotate(0deg);
+  }
+  1.6% {
+    transform: rotate(-14deg);
+  }
+  3.6% {
+    transform: rotate(9deg);
+  }
+  5.2% {
+    transform: rotate(-3deg);
+  }
+  6.5%,
+  100% {
+    transform: rotate(0deg);
+  }
+}
+
+@keyframes icon-wave-bob {
+  0% {
+    transform: translateY(0) scale(1);
+  }
+  2% {
+    transform: translateY(-3px) scale(1.06);
+  }
+  3.9% {
+    transform: translateY(1px) scale(0.98);
+  }
+  6.5%,
+  100% {
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes icon-wave-pop {
+  0% {
+    transform: scale(1);
+  }
+  2% {
+    transform: scale(1.18);
+  }
+  3.9% {
+    transform: scale(0.94);
+  }
+  6.5%,
+  100% {
+    transform: scale(1);
+  }
+}
+
+.nav-icon-wave,
+.nav-icon-hover {
+  display: inline-flex;
+  will-change: transform;
+}
+
+.nav-icon-wave[data-motion='tilt'],
+.nav-icon-hover[data-motion='tilt'] {
+  transform-origin: 50% 80%;
+}
+
+.nav-icon-wave {
+  animation-duration: 10s;
+  animation-timing-function: cubic-bezier(0.45, 0, 0.55, 1);
+  animation-iteration-count: infinite;
+  animation-fill-mode: both;
+}
+
+.nav-icon-wave[data-motion='tilt'] {
+  animation-name: icon-wave-tilt;
+}
+.nav-icon-wave[data-motion='bob'] {
+  animation-name: icon-wave-bob;
+}
+.nav-icon-wave[data-motion='pop'] {
+  animation-name: icon-wave-pop;
+}
+
+.group\/item:hover .nav-icon-hover[data-motion='tilt'],
+.group\/item:focus-visible .nav-icon-hover[data-motion='tilt'] {
+  animation: icon-tilt 650ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+.group\/item:hover .nav-icon-hover[data-motion='bob'],
+.group\/item:focus-visible .nav-icon-hover[data-motion='bob'] {
+  animation: icon-bob 650ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+.group\/item:hover .nav-icon-hover[data-motion='pop'],
+.group\/item:focus-visible .nav-icon-hover[data-motion='pop'] {
+  animation: icon-pop 650ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .nav-icon-wave,
+  .nav-icon-hover,
+  .group\/item:hover .nav-icon-hover,
+  .group\/item:focus-visible .nav-icon-hover {
+    animation: none !important;
+  }
+}
+
+/* --- The unit-journey line ------------------------------------------------
+   A pulse runs down the line joining the journey icons (donor → request) once
+   every ten seconds, in step with the icon wave above: it reaches each icon
+   as that icon moves, 120 ms apart, so the icons stir as it passes. The 1%
+   keyframe is the first icon; 5.8% is the last, 480 ms later. `--journey` is
+   the line's length, set by the rail. Decoration; off under reduced motion. */
+@keyframes journey-pulse {
+  0% {
+    transform: translate(-50%, -16px);
+    opacity: 0;
+  }
+  1% {
+    transform: translate(-50%, 0);
+    opacity: 1;
+  }
+  5.8% {
+    transform: translate(-50%, var(--journey));
+    opacity: 1;
+  }
+  7.2%,
+  100% {
+    transform: translate(-50%, calc(var(--journey) + 16px));
+    opacity: 0;
+  }
+}
+
+.journey-pulse {
+  opacity: 0;
+  animation: journey-pulse 10s linear infinite both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .journey-pulse {
+    animation: none !important;
+    display: none;
+  }
+}

@@ -5,3 +5,12 @@ coverage/
 package-lock.json
 *.sql
 .env.example
+
+# Next.js build output and generated types
+.next/
+next-env.d.ts
+
+# The browser walk-through
+.next-e2e/
+test-results/
+playwright-report/

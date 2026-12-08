@@ -35,12 +35,15 @@ is the fastest way to know the schema is sound, and it is what CI runs.
 docker compose up -d postgres redis minio mailpit
 npm run db:migrate
 npm run db:seed
-npm run dev                                       # API on :3000
-npm run dev --workspace @haemos/web-internal      # :5173
-npm run dev --workspace @haemos/web-hospital      # :5174
+npm run dev        # the web app on :3000
+npm run dev:api    # the API on :3001
 ```
 
 Or `./infra/scripts/dev-up.sh` for all of it.
+
+The web app needs none of the services above — it reads from an in-memory demo
+store. `npm install && npm run dev` is enough to see every screen. See
+[the web app](./13-web-app.md).
 
 ### Everything before pushing
 
@@ -238,7 +241,7 @@ An unnamed constraint produces `blood_units_check3` in a user-facing error.
 | ----------- | ----------------------------- | ----------------------------------------------------------------- |
 | Unit        | Vitest                        | Domain rules, state machines, check digits, permission resolution |
 | Integration | Vitest + PGlite               | Repositories, constraints, triggers, RLS                          |
-| Invariant   | Vitest + PGlite               | 53 probes attempting violations                                   |
+| Invariant   | Vitest + PGlite               | 80 probes attempting violations                                   |
 | Concurrency | Vitest, parallel transactions | Reservation race, double issue                                    |
 | Privacy     | Automated enumeration         | No portal endpoint leaks a unit identifier or PHI                 |
 | End-to-end  | Playwright                    | Donation → release → request → crossmatch → issue                 |

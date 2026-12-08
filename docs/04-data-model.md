@@ -5,9 +5,9 @@
 **Target:** PostgreSQL 16
 **Implementation:** [`apps/api/src/db/migrations/`](../apps/api/src/db/migrations/)
 **Verification:** `npm run db:verify` — applies all migrations to a real
-PostgreSQL engine and attempts to violate every safety invariant. 63 tables,
-593 constraints, 278 indexes, 55 triggers, 212 row-level-security policies,
-53 invariant probes.
+PostgreSQL engine and attempts to violate every safety invariant. 65 tables,
+612 constraints, 287 indexes, 59 triggers, 222 row-level-security policies,
+80 invariant probes.
 
 ---
 
@@ -140,15 +140,30 @@ erDiagram
 
 This is the part of the model everything else serves.
 
+A unit reaches us one of two ways, and the spine has two heads
+([ADR-0009](./adr/0009-unit-provenance.md)). `blood_units.origin` says which,
+and it is immutable.
+
 ```
+COLLECTED HERE  (origin = 'in_house')
 donors
   └─(1:n, IMMUTABLE)──> donations            one donor, one DIN
                            └─(1:n, IMMUTABLE)──> blood_units      the physical bags
+                                                   │
+RECEIVED        (origin = 'external')              │
+external_suppliers                                 │
+  └─(1:n)──> unit_receipts    one consignment      │
+               └─(1:n, IMMUTABLE)─────────────────>┤
+                                                   │
                                                    ├─(self, IMMUTABLE)──> blood_units  splits
                                                    ├─(n:m)──> unit_parents              pools
                                                    └─(1:n)──> issuance_units
                                                                  └──> issuances ──> patients
 ```
+
+The two heads meet at `blood_units` and never diverge again: one inventory, one
+issue path, one set of issue-gate checks. Only the **release** gate branches,
+because that is the only question whose answer genuinely differs.
 
 ### 3.1 Terminology, fixed
 
@@ -161,8 +176,14 @@ into three, because conflating them is the usual source of confusion:
 | The component **type** | `blood_products` | Catalogue entry: product code, shelf life, storage envelope                              |
 | The physical **bag**   | `blood_units`    | An instance: a specific bag with its own identifier, volume, expiry, location and status |
 
-One donation yields 1..n units. A unit has exactly one product type and exactly
-one parent donation.
+One donation yields 1..n units. A unit has exactly one product type, and
+exactly one **provenance**: either one parent donation (collected here) or one
+consignment receipt (received from a supplier).
+
+| Concept           | Table                | What it is                                                        |
+| ----------------- | -------------------- | ----------------------------------------------------------------- |
+| The supplier      | `external_suppliers` | A blood establishment this facility accepts stock from            |
+| The arrival event | `unit_receipts`      | One consignment: despatch note, release documentation, cold chain |
 
 ### 3.2 Immutability (SI-8, SI-9)
 
@@ -174,8 +195,13 @@ CREATE TRIGGER donations_donor_immutable
 CREATE TRIGGER blood_units_lineage_immutable
   BEFORE UPDATE ON blood_units
   FOR EACH ROW EXECUTE FUNCTION app.forbid_column_change(
-    'donation_id', 'unit_number', 'din', 'parent_unit_id', 'collected_at');
+    'donation_id', 'unit_number', 'din', 'parent_unit_id', 'collected_at',
+    'origin', 'unit_receipt_id');
 ```
+
+`origin` is on that list because it selects which release gate applies. A unit
+whose provenance could be edited is a unit whose gate could be swapped after
+the fact.
 
 A correction to a mis-keyed donor is not an `UPDATE`. It is: discard the
 donation with a reason, re-enter it against the right donor, and let the audit
@@ -199,7 +225,10 @@ Selected columns from `blood_units`, with the reasoning:
 | ----------------------------- | ---------------------- | --------------------------------------------------------------------------------------------------------------------------------- |
 | `unit_number`                 | `text UNIQUE`          | The scannable bag identifier: `DIN-PRODUCT[-DIV]`. Globally unique, never reused                                                  |
 | `din`                         | `text NOT NULL`        | Denormalised parent DIN, so a look-back and a label reprint need no join. Immutable, like the FK it mirrors                       |
-| `donation_id`                 | `uuid NOT NULL`        | **Immutable.** The traceability anchor                                                                                            |
+| `origin`                      | `unit_origin NOT NULL` | **Immutable.** `in_house` or `external`. Selects the release gate; never infer it from a NULL `donation_id`                       |
+| `donation_id`                 | `uuid NULL`            | **Immutable.** The traceability anchor for an in-house unit. `NULL` exactly when `origin = 'external'`                            |
+| `unit_receipt_id`             | `uuid NULL`            | **Immutable.** The consignment an external unit arrived on. `NOT NULL` exactly when `origin = 'external'`                         |
+| `supplier_product_code`       | `text NULL`            | The product code as printed on the supplier's label, kept verbatim beside the local `blood_products` row a human mapped it to     |
 | `parent_unit_id`              | `uuid NULL`            | Split lineage; `NULL` for a primary component                                                                                     |
 | `status`                      | `unit_status`          | The state machine. Transitions validated against `unit_status_transitions`                                                        |
 | `expires_at`                  | `timestamptz NOT NULL` | Computed once from the product's shelf life and anchor date. The single value every expiry check reads                            |
@@ -299,6 +328,34 @@ It returns an empty array when the unit may be released, otherwise the reasons:
 | `MANDATORY_TESTS_MISSING:n`     | `n` panel members have no result at all                         |
 | `BLOCKING_TEST_RESULTS:n`       | `n` results are reactive, indeterminate or invalid              |
 | `TESTS_AWAITING_VERIFICATION:n` | `n` results have not been verified by a second person           |
+
+#### The gate branches on provenance
+
+The blockers above are the **in-house** gate. A unit received from a supplier
+has no donation and no local test results, so it is evaluated on what we can
+actually assert ([ADR-0009](./adr/0009-unit-provenance.md)):
+
+| Blocker                                    | Meaning                                                              |
+| ------------------------------------------ | -------------------------------------------------------------------- |
+| `SUPPLIER_NOT_ACTIVE:status`               | The supplying establishment is suspended or closed                   |
+| `SUPPLIER_DOCUMENTATION_MISSING`           | No release/test certificate reference on the consignment             |
+| `RECEIPT_COLD_CHAIN_UNACCEPTABLE`          | The consignment arrived out of temperature and is not dispositioned  |
+| `GROUP_CONFIRMATION_MISSING`               | No confirmatory ABO/Rh group determined here (where required, OD-13) |
+| `GROUP_CONFIRMATION_AWAITING_VERIFICATION` | A confirmatory group is recorded but not independently verified      |
+| `GROUP_CONFIRMATION_DISCREPANT`            | A group determined here **contradicts the label** — always blocking  |
+
+Plus `UNIT_GROUP_NOT_SET`, `LABEL_NOT_VERIFIED` and `UNIT_EXPIRED`, which are
+statements about the bag in front of the operator and apply to both.
+
+**Why the branch is written as an early `RETURN`.** The in-house gate proves
+"nothing outstanding" by counting panel members that have no result, reached
+_through_ the donation. For a unit with no donation, no panel member matches
+and that count is zero — so an external unit allowed to fall into the in-house
+branch would come back with an **empty blocker list**, satisfied by the absence
+of data rather than by any decision. The branch returns early, the in-house
+branch refuses outright if the donation row is missing
+(`DONATION_RECORD_MISSING`), and probe **PROV-5** asserts that a freshly
+received unit is not releasable and that the gate names its blocker.
 
 Two details worth noticing:
 
@@ -461,7 +518,7 @@ is not a bypass.
 | ------------------ | --------------- | ------------------------------------------------------------------- |
 | Facility           | permissive      | A row is visible when its `facility_id` matches the active facility |
 | Hospital isolation | **restrictive** | A hospital principal sees only rows whose `hospital_id` is theirs   |
-| Hospital denial    | **restrictive** | A hospital principal sees _nothing at all_ in 26 internal tables    |
+| Hospital denial    | **restrictive** | A hospital principal sees _nothing at all_ in 28 internal tables    |
 
 The hospital layers are **restrictive** rather than permissive, and that detail
 is load-bearing: PostgreSQL combines permissive policies with `OR`, which would
@@ -471,7 +528,7 @@ _widen_ access. A restrictive policy is `AND`ed, so it can only narrow.
 
 `donors`, `donations`, `blood_units`, `test_results`, `compatibility_tests`,
 `reservations`, `inventory_movements`, `temperature_readings`, `unit_releases`,
-`quality_reviews` and 16 others carry:
+`quality_reviews`, `external_suppliers`, `unit_receipts` and 16 others carry:
 
 ```sql
 CREATE POLICY <t>_no_hospital_access ON <t> AS RESTRICTIVE FOR ALL
@@ -482,7 +539,12 @@ CREATE POLICY <t>_no_hospital_access ON <t> AS RESTRICTIVE FOR ALL
 So FR-HSP-05 — _never expose unit identifiers, donor identity, donation dates or
 test results_ — is enforced in the database as well as the API. Even a defective
 internal query executed in a hospital request context returns nothing. Verified
-by probes RLS-6 through RLS-11.
+by probes RLS-6 through RLS-13.
+
+`external_suppliers` and `unit_receipts` are on the list for a specific reason:
+a consignment row is one join from a unit identifier, and which blood services
+a facility buys from is commercially internal. Probes RLS-12 and RLS-13 assert
+a hospital principal reads neither.
 
 Child tables reached only through a parent (`issuance_units`,
 `blood_request_items`, `stock_count_lines`) rely on the parent's policies inside
@@ -493,22 +555,23 @@ restated per table.
 
 ## 7. The append-only ledgers
 
-Six tables are append-only. Each has **two** independent barriers: a
+Ten tables are append-only. Each has **two** independent barriers: a
 `BEFORE UPDATE OR DELETE` trigger that raises, and a `REVOKE UPDATE, DELETE` on
 the application's database role. The trigger gives a clear error; the revoke
 holds even if someone drops the trigger.
 
-| Table                    | Holds                                          |
-| ------------------------ | ---------------------------------------------- |
-| `audit_logs`             | Who did what, when, from what to what, and why |
-| `inventory_movements`    | Every unit state change (SI-10)                |
-| `issuance_units`         | The gate snapshot at the instant of issue      |
-| `unit_releases`          | Release decisions and their evidence           |
-| `unit_modifications`     | Processing history                             |
-| `unit_parents`           | Pool composition                               |
-| `request_status_history` | The timeline shown to the hospital             |
-| `temperature_readings`   | Cold-chain record                              |
-| `login_attempts`         | Authentication attempts, successful or not     |
+| Table                    | Holds                                                |
+| ------------------------ | ---------------------------------------------------- |
+| `audit_logs`             | Who did what, when, from what to what, and why       |
+| `inventory_movements`    | Every unit state change (SI-10)                      |
+| `issuance_units`         | The gate snapshot at the instant of issue            |
+| `unit_releases`          | Release decisions and their evidence                 |
+| `unit_modifications`     | Processing history                                   |
+| `unit_parents`           | Pool composition                                     |
+| `request_status_history` | The timeline shown to the hospital                   |
+| `temperature_readings`   | Cold-chain record                                    |
+| `login_attempts`         | Authentication attempts, successful or not           |
+| `unit_receipts`          | Consignment arrivals and their cold-chain assessment |
 
 ### 7.1 Audit log
 
@@ -747,7 +810,7 @@ Numbers come from `identifier_sequences`, incremented per
 | Double reservation   | Row lock + in-lock re-validation + `reservations_one_active_per_unit`  |
 | Double issue         | Issue-gate trigger reads `FOR UPDATE`; `SI-5` checks `issue_count`     |
 | Lost update          | `version` column; `app.bump_version()` raises `40001` on a stale write |
-| Stock count race     | `SERIALIZABLE` isolation with bounded retry                            |
+| Stock count race     | Every scan and the completion lock the count row (`FOR UPDATE`)        |
 | Identifier collision | Row-locked sequence allocator + unique index                           |
 | Audit chain gap      | Per-facility advisory lock around position allocation                  |
 | Retry duplication    | `idempotency_keys`, keyed `(key, user_id)`, 24-hour expiry             |
@@ -806,6 +869,7 @@ keeps a work queue fast at year five.
 | `0008_audit_and_crosscutting.sql`   | Audit log (partitioned), documents, outbox, notifications, idempotency, quality, deviations |
 | `0009_row_level_security.sql`       | Four database roles, grants, revokes, 212 RLS policies                                      |
 | `0010_safety_invariants.sql`        | State machine table, release gate, issue gate, SOD triggers, PHI guard, read models         |
+| `0011_unit_provenance.sql`          | Unit provenance variant, suppliers, consignment receipts, provenance-branched release gate  |
 
 Migrations are **forward-only** (NFR-33). There are no `down` migrations: a
 mistake is corrected by a new, additive migration, because a `down` migration
@@ -851,10 +915,10 @@ Running safety-invariant probes
   PASS RLS-3     Facility B cannot see a facility A donor, even by exact identifier
   PASS RLS-6     A hospital principal can read NO blood units at all (FR-HSP-05)
   PASS PRIV-1    availability_aggregate exposes no identifier column
-  ... 53 probes total
+  ... 80 probes total
 
-Schema: 63 tables, 593 constraints, 278 indexes, 55 triggers, 212 RLS policies
-Probes: 53 passed, 0 failed
+Schema: 65 tables, 612 constraints, 287 indexes, 59 triggers, 222 RLS policies
+Probes: 80 passed, 0 failed
 ```
 
 Each probe **attempts the violation** and requires the database to refuse. A

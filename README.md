@@ -5,9 +5,11 @@
 A dedicated platform for managing blood bank inventory, hospital requests, blood
 reservations, issuing, traceability and operational analytics.
 
-> **Status: Section 1 foundation — complete.**
-> Architecture, data model, permission system and project scaffolding are built
-> and verified. No operational module is implemented yet; that is Section 2.
+> **Status: Section 1 foundation complete; Section 2 modules M2, M3 and M4 built.**
+> Donors and donations, testing and components (the release gate is live),
+> inventory, cold chain and receipt from suppliers work end to end, in the API
+> and the web app, in development. Requests and issue (M6) are next; login (M1)
+> is built last, so nothing runs for real yet.
 > See the [roadmap](./docs/12-roadmap-section-2.md).
 
 ---
@@ -60,13 +62,13 @@ npm install             # installs all workspaces, sets up git hooks
 npm run db:verify
 ```
 
-Applies all ten migrations to PGlite (PostgreSQL compiled to WebAssembly), then
-**attempts to violate** each of the safety invariants and requires the database
-to refuse:
+Applies all sixteen migrations to PGlite (PostgreSQL compiled to WebAssembly),
+then **attempts to violate** each of the safety invariants and requires the
+database to refuse:
 
 ```
-Schema: 63 tables, 593 constraints, 278 indexes, 55 triggers, 212 RLS policies
-Probes: 53 passed, 0 failed
+Schema: 65 tables, 622 constraints, 291 indexes, 77 triggers, 222 RLS policies
+Probes: 140 passed, 0 failed
 ```
 
 No Docker, no server, about ten seconds.
@@ -74,7 +76,7 @@ No Docker, no server, about ten seconds.
 ### Run everything
 
 ```bash
-npm run verify          # format, typecheck, lint, 72 tests
+npm run verify          # format, typecheck, lint, 582 tests
 ```
 
 ### With Docker
@@ -85,12 +87,27 @@ docker compose up -d postgres redis minio mailpit
 npm run db:migrate
 npm run db:seed
 
-npm run dev                                     # API            :3000
-npm run dev --workspace @haemos/web-internal    # staff app      :5173
-npm run dev --workspace @haemos/web-hospital    # hospital portal:5174
+npm run dev:pg --workspace @haemos/api   # the API on that database :3001
+npm run dev:web                          # the web app :3000
 ```
 
-Or `./infra/scripts/dev-up.sh`.
+Or `./infra/scripts/dev-up.sh`. On a real database the API fails closed on
+authentication until module M1: use the path below to drive the app.
+
+### Just run it
+
+No Docker, no database server, no login. The development API keeps its data in
+an embedded PostgreSQL (PGlite) under `apps/api/.data/`, applies the
+migrations and reference data on first start, and acts as whichever seeded role
+the web app's DEV IDENTITY band selects:
+
+```bash
+npm install
+npm run dev        # API :3001 + web app http://localhost:3000
+```
+
+It starts empty: no donor, donation or unit exists until you record one.
+Delete `apps/api/.data/` to start again.
 
 ---
 
@@ -99,11 +116,14 @@ Or `./infra/scripts/dev-up.sh`.
 ```
 packages/contracts/     Permissions, roles, identifiers, error codes, Zod schemas
 apps/api/               The only writer to the database
-apps/web-internal/      Staff application (LAN-restricted in deployment)
-apps/web-hospital/      Hospital portal (internet-facing; ships no internal code)
+apps/web/               The operational UI (Next.js). Reads and writes only through the API
 docs/                   Documentation and ADRs
 infra/                  Local bootstrap
 ```
+
+The hospital portal is deferred. When it arrives it must still be a separate
+deployable that ships no internal code — that separation is a trust boundary
+(ADR-0003), not a folder convention.
 
 ---
 
@@ -111,20 +131,21 @@ infra/                  Local bootstrap
 
 Start at **[docs/00-index.md](./docs/00-index.md)**.
 
-| Document                                                        | Covers                                                                   |
-| --------------------------------------------------------------- | ------------------------------------------------------------------------ |
-| [Product Requirements](./docs/01-product-requirements.md)       | Objectives, users, 120 FRs, 38 NFRs, workflows, the 12 safety invariants |
-| [Roles and Permissions](./docs/02-roles-and-permissions.md)     | 118 permissions, 10 roles, the full matrix, separation of duties         |
-| [System Architecture](./docs/03-system-architecture.md)         | Stack and rationale, topology, pipeline, transactions, auth, audit       |
-| [Data Model](./docs/04-data-model.md)                           | 63 tables, the traceability spine, state machine, gates, RLS             |
-| [API Conventions](./docs/05-api-conventions.md)                 | URLs, status codes, errors, pagination, idempotency                      |
-| [Security and Compliance](./docs/06-security-and-compliance.md) | Threat model, data protection, retention                                 |
-| [Development Standards](./docs/07-development-standards.md)     | Setup, layering, testing, git, review                                    |
-| [Backup and Recovery](./docs/08-backup-and-recovery.md)         | RPO/RTO, scenarios, the key-loss risk, paper fallback                    |
-| [Barcode and Labelling](./docs/09-barcode-and-labelling.md)     | ISBT 128, check characters, scanning, labels                             |
-| [Offline Strategy](./docs/10-offline-strategy.md)               | What works offline and what deliberately does not                        |
-| **[Open Decisions](./docs/11-open-architectural-decisions.md)** | **12 unresolved decisions and who must settle them**                     |
-| **[Roadmap](./docs/12-roadmap-section-2.md)**                   | **9 modules, sequencing, acceptance tests, schedule**                    |
+| Document                                                        | Covers                                                                     |
+| --------------------------------------------------------------- | -------------------------------------------------------------------------- |
+| [Product Requirements](./docs/01-product-requirements.md)       | Objectives, users, 120 FRs, 38 NFRs, workflows, the 12 safety invariants   |
+| [Roles and Permissions](./docs/02-roles-and-permissions.md)     | 133 permissions, 10 roles, the full matrix, separation of duties           |
+| [System Architecture](./docs/03-system-architecture.md)         | Stack and rationale, topology, pipeline, transactions, auth, audit         |
+| [Data Model](./docs/04-data-model.md)                           | 65 tables, the spine, unit provenance, state machine, gates, RLS           |
+| [API Conventions](./docs/05-api-conventions.md)                 | URLs, status codes, errors, pagination, idempotency                        |
+| [Security and Compliance](./docs/06-security-and-compliance.md) | Threat model, data protection, retention                                   |
+| [Development Standards](./docs/07-development-standards.md)     | Setup, layering, testing, git, review                                      |
+| [Backup and Recovery](./docs/08-backup-and-recovery.md)         | RPO/RTO, scenarios, the key-loss risk, paper fallback                      |
+| [Barcode and Labelling](./docs/09-barcode-and-labelling.md)     | ISBT 128, check characters, scanning, labels                               |
+| [Offline Strategy](./docs/10-offline-strategy.md)               | What works offline and what deliberately does not                          |
+| **[Open Decisions](./docs/11-open-architectural-decisions.md)** | **12 unresolved decisions and who must settle them**                       |
+| **[Roadmap](./docs/12-roadmap-section-2.md)**                   | **9 modules, sequencing, acceptance tests, schedule**                      |
+| **[The Web Application](./docs/13-web-app.md)**                 | **`apps/web`: data from the API, how an act is made, accessibility rules** |
 
 ---
 
