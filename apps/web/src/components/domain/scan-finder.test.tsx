@@ -35,10 +35,15 @@ function din(data = 'HAEM126000041'): string {
 
 /** A scanner burst: every key in one tick, then Enter. */
 function scan(value: string, target: Window | Element = window): void {
-  act(() => {
-    for (const key of value) fireEvent.keyDown(target, { key });
-    fireEvent.keyDown(target, { key: 'Enter' });
-  });
+  const clock = vi.spyOn(Date, 'now').mockReturnValue(Date.now());
+  try {
+    act(() => {
+      for (const key of value) fireEvent.keyDown(target, { key });
+      fireEvent.keyDown(target, { key: 'Enter' });
+    });
+  } finally {
+    clock.mockRestore();
+  }
 }
 
 beforeEach(() => {
