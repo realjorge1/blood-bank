@@ -149,7 +149,7 @@ export function ShootingStars({
         ref={svgRef}
         aria-hidden="true"
         focusable="false"
-        className="pointer-events-none invisible absolute z-20 overflow-visible [filter:drop-shadow(0_0_3px_rgba(24,206,242,0.9))_drop-shadow(0_0_10px_rgba(24,206,242,0.45))] motion-reduce:hidden"
+        className="card-edge-light pointer-events-none invisible absolute z-20 overflow-visible [filter:drop-shadow(0_0_3px_rgba(24,206,242,0.9))_drop-shadow(0_0_10px_rgba(24,206,242,0.45))] motion-reduce:hidden"
         style={{ left: 0, top: 0 }}
       >
         {/* Tail first, so the head is painted on top. */}

@@ -278,6 +278,18 @@ html.light button[aria-controls="haemos-sidebar"]:hover {
 html.light :is(.surface, .bg-card) {
   --muted-foreground: #203553;
 }
+html.light .card-edge-light {
+  filter: drop-shadow(0 0 3px rgb(255 12 41 / 90%)) drop-shadow(0 0 10px rgb(245 0 35 / 45%));
+}
+html.light .card-edge-light rect {
+  stroke: #e60022;
+}
+html.light .card-edge-light [data-layer='1'] {
+  stroke: #ff1735;
+}
+html.light .card-edge-light [data-layer='0'] {
+  stroke: #ff5261;
+}
 html.light .surface {
   box-shadow: 0 3px 10px #00688f16;
 }
