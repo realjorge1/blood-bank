@@ -1,5 +1,6 @@
 import {
   BoxesIcon,
+  ChartNoAxesCombinedIcon,
   ClipboardListIcon,
   DropletIcon,
   FlaskConicalIcon,
@@ -67,6 +68,13 @@ export const SECTIONS: readonly Section[] = [
     label: 'Cold chain',
     icon: ThermometerIcon,
     motion: 'tilt',
+    group: 'watch',
+  },
+  {
+    href: '/planning',
+    label: 'Planning & reports',
+    icon: ChartNoAxesCombinedIcon,
+    motion: 'pop',
     group: 'watch',
   },
 ];

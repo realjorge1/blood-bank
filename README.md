@@ -1,4 +1,4 @@
-# Haemos
+# HeartBeat
 
 **Smart Digital Blood Banking Management System**
 

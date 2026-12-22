@@ -25,6 +25,7 @@
   --color-card-foreground: var(--card-foreground);
   --color-card: var(--card);
   --color-sidebar: var(--sidebar);
+  --color-sidebar-icon: var(--sidebar-icon);
 
   /* Clinical state. Exposed to Tailwind so a badge can say
      `text-cleared` / `bg-blocked/10` rather than carrying a raw hex. */
@@ -68,7 +69,17 @@
   --foreground: #ededef;
 
   --sidebar: #121214;
-  --card: #161618;
+  --sidebar-icon: #ed1534;
+  --nav-tile: var(--card);
+  --nav-hover: var(--card);
+  --nav-active: var(--card);
+  --nav-handle: var(--nav-tile);
+  --dev-band: #15130d;
+  --hero-ink: #a8a8b3;
+  --hero-halo: rgba(14, 14, 16, 0.92), rgba(14, 14, 16, 0.6) 55%;
+  --card: #30496e;
+  --panel-edge: #5574a0;
+  --panel-highlight: #92b5eb24;
   --card-foreground: #ededef;
   --popover: #18181b;
   --popover-foreground: #ededef;
@@ -149,25 +160,185 @@
   --cyber-text-dim: rgba(237, 237, 239, 0.5);
 }
 
-/* The app is dark-only for now: a blood bank bench runs under dim light and
-   a bright surface at 3am is its own hazard. The class is kept so the token
-   set has somewhere to go when a light mode is selected properly, rather
-   than flipped automatically. */
+/* Graphite is the default until the user chooses light mode. */
 .dark {
   --background: #0e0e10;
   --foreground: #ededef;
-  --card: #161618;
+  --card: #30496e;
   --card-foreground: #ededef;
 }
 
 /* A card. One recipe for every panel, so the whole app reads as one surface
    language: a hairline border, a faint top-lit gradient and an inner
    highlight on the top edge, the way light falls on a raised panel. */
+html.light body > div:has(> canvas) {
+  background: var(--background);
+}
+html.light [data-hero-ink="crimson"] {
+  --hero-red: #fa1038;
+}
+html.light [data-particles="still"] img {
+  filter: saturate(1.65) contrast(1.08);
+}
+@media (max-width: 640px) {
+  .planning-table thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  .planning-table :is(tbody, tr) {
+    display: block;
+  }
+  .planning-table tr {
+    padding: 0.6rem 0;
+  }
+  .planning-table td {
+    display: grid;
+    grid-template-columns: minmax(0, 42%) minmax(0, 1fr);
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+    white-space: normal;
+    overflow-wrap: anywhere;
+    padding: 0.25rem 0;
+  }
+  .planning-table td::before {
+    content: attr(data-label);
+    color: var(--muted-foreground);
+    flex-shrink: 0;
+  }
+}
+html.light {
+  color-scheme: light;
+  --background: #f2f6fa;
+  --sidebar: #fff;
+  --dev-band: #fff5de;
+  --hero-ink: #213d57;
+  --hero-halo: #b5dbe8, #d4e9f3 52%;
+  --foreground: #102238;
+  --card: #afc3e1;
+  --panel-edge: #819cc3;
+  --panel-highlight: #edf3ff66;
+  --card-foreground: #102238;
+  --popover: #fff;
+  --popover-foreground: #102238;
+  --secondary: #e7eef6;
+  --secondary-foreground: #102238;
+  --accent: #dfedf7;
+  --accent-foreground: #102238;
+  --muted: #e7eef6;
+  --muted-foreground: #475b70;
+  --primary: #00697c;
+  --primary-foreground: #fff;
+  --border: #d3dfe9;
+  --input: #8da2b4;
+  --ring: var(--primary);
+  --cyber-blue-bright: var(--primary);
+  --cyber-glow-primary: #00697c12;
+  --cyber-glow-strong: #00697c38;
+  --cyber-terminal-bg: #e6eff6;
+  --cyber-text-bright: var(--foreground);
+  --cyber-text-muted: var(--muted-foreground);
+  --cyber-text-dim: #516679;
+  --data-mark: var(--primary);
+  --data-mark-dim: #dbe6ef;
+  --data-grid: #d3dfe9;
+  --series-1: var(--primary);
+  --series-2: #6845b5;
+  --series-held: #57677c;
+  --destructive: #b02036;
+  --state-cleared: #176a35;
+  --state-caution: #82510a;
+  --state-blocked: #a22424;
+  --state-neutral: #45586b;
+}
+html.light :is(#haemos-sidebar, [aria-label="Sidebar"]) {
+  box-shadow: 1px 0 var(--border);
+}
+.rail-tile,
+.rail-search > button {
+  background-image: linear-gradient(150deg, var(--panel-highlight), transparent 70%);
+}
+.rail-search > button {
+  background-color: var(--nav-tile);
+  color: var(--card-foreground);
+}
+.rail-search > button:hover {
+  background-color: var(--nav-hover);
+}
+html.light button[aria-controls="haemos-sidebar"]:hover {
+  color: var(--primary);
+  background-color: var(--nav-active);
+}
+:is(.surface, .bg-card) {
+  --muted-foreground: #e0eafa;
+}
+html.light :is(.surface, .bg-card) {
+  --muted-foreground: #203553;
+}
+html.light .surface {
+  box-shadow: 0 3px 10px #00688f16;
+}
+/* Keep the collapsed links clear of the identity footer. Allow flyouts
+   to extend beyond the rail whenever all the links fit. */
+@media (max-height: 790px) {
+  .collapsed-rail :is(.rail-search, .rail-footer) {
+    padding-block: 0.5rem;
+  }
+  .collapsed-rail .rail-links p[aria-hidden='true'] {
+    height: 0;
+    margin-bottom: 0;
+  }
+  .collapsed-rail .rail-links {
+    padding-bottom: 0;
+  }
+}
+@media (max-height: 680px) {
+  .collapsed-rail .rail-links {
+    overflow-y: auto;
+    scrollbar-width: none;
+  }
+}
+main [id] {
+  scroll-margin-top: 7rem;
+}
+main :focus-visible,
+header :focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 3px;
+}
+@media (max-width: 640px) {
+  main :is(input, select, textarea) {
+    max-width: 100%;
+    font-size: 16px;
+  }
+  main label {
+    max-width: 100%;
+  }
+  main :is(button, summary) {
+    min-height: 44px;
+  }
+  main {
+    min-width: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
 @utility surface {
   border-radius: calc(var(--radius) + 4px);
-  border: 1px solid var(--border);
+  border: 1px solid var(--panel-edge);
   background-color: var(--card);
-  background-image: linear-gradient(180deg, rgba(255, 255, 255, 0.025), rgba(255, 255, 255, 0));
+  background-image: linear-gradient(150deg, var(--panel-highlight), transparent 70%);
   box-shadow:
     inset 0 1px 0 0 rgba(255, 255, 255, 0.04),
     0 1px 2px 0 rgba(0, 0, 0, 0.4);

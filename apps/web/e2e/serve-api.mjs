@@ -26,6 +26,7 @@ const child = spawn('npx', ['tsx', 'src/dev/serve.ts'], {
   env: {
     ...process.env,
     HAEMOS_DEV_DATA: data,
+    HAEMOS_E2E_MEMORY: '1',
     PORT: process.env.PORT ?? '3101',
     LOG_PRETTY: 'false',
     LOG_LEVEL: process.env.LOG_LEVEL ?? 'warn',

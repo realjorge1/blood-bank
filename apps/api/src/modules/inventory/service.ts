@@ -169,6 +169,8 @@ export async function listUnits(
     };
 
     if (query.status !== undefined) add((n) => `bu.status = ${n}::unit_status`, query.status);
+    if (query.status === 'available')
+      where.push('bu.expires_at > now() AND NOT app.unit_has_unresolved_excursion(bu.id)');
     if (query.component !== undefined)
       add((n) => `bp.component = ${n}::component_class`, query.component);
     if (query.abo !== undefined) add((n) => `bu.abo_group = ${n}::abo_group`, query.abo);
@@ -831,6 +833,63 @@ export interface StockSummary {
   readonly openExcursions: number;
 }
 
+/** One statement keeps the ledger, shelf and cutoff on the same database snapshot. */
+export async function planningSnapshot(deps: ModuleDeps, ctx: RequestContext, days: number) {
+  const facilityId = requireFacility(ctx);
+  return withReadOnlyTransaction(deps.db, ctx, async (tx) => {
+    const result = await tx.query<{ settings: unknown; snapshot: Record<string, unknown> }>(
+      `WITH bounds AS (
+         SELECT now() AS cutoff, now() - $2::int * interval '24 hours' AS since
+       ), movements AS (
+         SELECT m.kind, m.occurred_at > b.since AS current_period,
+                m.occurred_at > b.since - $2::int * interval '24 hours' AS recent,
+                m.reason_code_id, m.blood_unit_id,
+                (m.status_after = 'available')::int -
+                  coalesce((m.status_before = 'available')::int,0) AS delta
+         FROM inventory_movements m CROSS JOIN bounds b
+         WHERE m.facility_id = $1 AND m.occurred_at <= b.cutoff
+       ), shelf AS (
+         SELECT bu.unit_number AS id, bp.component AS component,
+                bu.abo_group::text || CASE bu.rh_factor WHEN 'positive' THEN '+' WHEN 'negative' THEN '-' END AS "group",
+                bu.expires_at AS expiry, sl.code AS location,
+                bu.expires_at > now() AND NOT app.unit_has_unresolved_excursion(bu.id) AS usable
+         FROM blood_units bu JOIN blood_products bp ON bp.id = bu.blood_product_id
+         LEFT JOIN storage_locations sl ON sl.id = bu.location_id
+         WHERE bu.facility_id = $1 AND bu.status = 'available'
+       ), losses AS (
+         SELECT bp.component, coalesce(rc.label,'Unspecified') AS reason, count(*) AS units
+         FROM movements m JOIN blood_units bu ON bu.id = m.blood_unit_id
+         JOIN blood_products bp ON bp.id = bu.blood_product_id
+         LEFT JOIN reason_codes rc ON rc.id = m.reason_code_id
+         WHERE m.current_period AND m.kind = 'discard' GROUP BY 1,2
+       )
+       SELECT f.settings, jsonb_build_object(
+         'cutoff', b.cutoff, 'since', b.since,
+         'limits',coalesce(f.settings->'planningLimits','{}'),
+         'runs',coalesce((SELECT jsonb_agg(r ORDER BY r.saved DESC) FROM
+            (SELECT id, saved_at AS saved, scenario FROM planning_runs WHERE facility_id=$1 AND user_id=app.current_user_id() ORDER BY saved_at DESC LIMIT 10) r),'[]'),
+         'shelf', coalesce((SELECT jsonb_agg(s ORDER BY expiry,id) FROM shelf s WHERE usable),'[]'),
+         'recorded', (SELECT count(*) FROM shelf),
+         'losses', coalesce((SELECT jsonb_agg(l) FROM losses l),'[]'),
+         'ledger', (SELECT jsonb_build_object(
+           'opening', coalesce(sum(delta) FILTER (WHERE NOT current_period),0),
+           'entered', count(*) FILTER (WHERE current_period AND delta=1),
+           'left', count(*) FILTER (WHERE current_period AND delta=-1),
+           'received', count(*) FILTER (WHERE current_period AND kind='create'),
+           'previousReceived', count(*) FILTER (WHERE recent AND NOT current_period AND kind='create'),
+           'issued', count(*) FILTER (WHERE current_period AND kind='issue'),
+           'previousIssued', count(*) FILTER (WHERE recent AND NOT current_period AND kind='issue'),
+           'previousWaste', count(*) FILTER (WHERE recent AND NOT current_period AND kind='discard')
+         ) FROM movements)
+       ) AS snapshot FROM facilities f CROSS JOIN bounds b WHERE f.id=$1`,
+      [facilityId, days],
+    );
+    const row = result.rows[0];
+    if (!row) throw new Error('Missing facility snapshot');
+    return { ...row.snapshot, minimums: minimumHoldings(row.settings) };
+  });
+}
+
 export async function stockSummary(deps: ModuleDeps, ctx: RequestContext): Promise<StockSummary> {
   const facilityId = requireFacility(ctx);
   return withReadOnlyTransaction(deps.db, ctx, async (tx) => {
@@ -844,7 +903,7 @@ export async function stockSummary(deps: ModuleDeps, ctx: RequestContext): Promi
       `SELECT bu.abo_group::text AS abo, bu.rh_factor::text AS rh, count(*)::int AS n
          FROM blood_units bu JOIN blood_products bp ON bp.id = bu.blood_product_id
         WHERE bu.facility_id = $1 AND bu.status = 'available' AND bp.component = 'red_cells'
-          AND bu.expires_at > now()
+          AND bu.expires_at > now() AND NOT app.unit_has_unresolved_excursion(bu.id)
         GROUP BY 1, 2`,
       [facilityId],
     );
@@ -861,7 +920,8 @@ export async function stockSummary(deps: ModuleDeps, ctx: RequestContext): Promi
       reserved: number;
     }>(
       `SELECT bp.component::text AS component,
-              count(*) FILTER (WHERE bu.status = 'available')::int AS available,
+              count(*) FILTER (WHERE bu.status = 'available' AND bu.expires_at > now()
+                AND NOT app.unit_has_unresolved_excursion(bu.id))::int AS available,
               count(*) FILTER (WHERE bu.status IN ('quarantined', 'in_preparation'))::int AS quarantined,
               count(*) FILTER (WHERE bu.status = 'reserved')::int AS reserved
          FROM blood_units bu JOIN blood_products bp ON bp.id = bu.blood_product_id

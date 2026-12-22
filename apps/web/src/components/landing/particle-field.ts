@@ -261,7 +261,20 @@ const VERTEX = /* glsl */ `#version 300 es
     size *= 1.0 + bokeh * 2.6;
 
     // ---- Colour -------------------------------------------------------------
-    if (uPalette == 1) {
+    if (uPalette == 2) {
+      // Daylight needs stronger pigments where pale pixels meet the page.
+      if (text) {
+        if (col.r > col.b) col = vec3(1.0, 0.055, 0.21);
+      } else {
+        float luma = dot(col, vec3(0.299, 0.587, 0.114));
+        float cool = smoothstep(0.0, 0.1, col.b - col.r);
+        col = mix(vec3(luma), col, 1.65);
+        col = mix(col, vec3(0.01, 0.51, 0.81), cool * smoothstep(0.45, 0.88, luma) * 0.5);
+        if (col.r > col.g + 0.35) col.r += 0.13;
+        col = clamp(col, 0.0, 1.0);
+      }
+      size *= 1.09;
+    } else if (uPalette == 1) {
       // Light only: the picture in the app's cyan and violet, no red at all.
       float l = dot(col, vec3(0.299, 0.587, 0.114));
       vec3 violet = vec3(0.596, 0.529, 0.937);
@@ -696,7 +709,8 @@ export class ParticleField {
     gl.uniform3f(u.heart, this.heart.x, this.heart.y, this.beat());
     gl.uniform4f(u.art, this.art.x, this.art.y, this.art.w, this.art.h);
     gl.uniform1f(u.pointSize, this.pointSize);
-    gl.uniform1i(u.palette, this.palette === 'light' ? 1 : 0);
+    const daylight = document.documentElement.classList.contains('light');
+    gl.uniform1i(u.palette, this.palette === 'light' ? 1 : daylight ? 2 : 0);
 
     gl.activeTexture(gl.TEXTURE0);
     gl.bindTexture(gl.TEXTURE_2D, this.wakeTex);

@@ -677,6 +677,30 @@ describe('the stock position', () => {
   });
 });
 
+describe('facility planning settings', () => {
+  it('enforces permissions and shares red cell limits with the dashboard', async () => {
+    const url = '/inventory/planning/limits';
+    const body = { changes: { 'O+red_cells': 35, 'AB-platelets': 6 } };
+    expect((await h.as('lab_scientist').post(url, body)).status).toBe(403);
+    const role = h.as('inventory_officer');
+    const saved = await role.post(url, body);
+    expect(saved.status, JSON.stringify(saved.body)).toBe(201);
+    const view = await role.get<{
+      minimums: Record<string, number>;
+      limits: Record<string, number>;
+    }>('/inventory/planning');
+    expect(view.body.minimums['O+']).toBe(35);
+    expect(view.body.limits['AB-platelets']).toBe(6);
+    const summary = await role.get<{ redCells: { group: string; minimum: number }[] }>(
+      '/inventory/summary',
+    );
+    expect(summary.body.redCells.find((g) => g.group === 'O+')?.minimum).toBe(35);
+    expect(
+      (await role.post(url, { changes: { 'O+red_cells': null, 'AB-platelets': null } })).status,
+    ).toBe(201);
+  });
+});
+
 describe('wastage (FR-RPT-04)', () => {
   interface WastageBody {
     days: number;
@@ -730,6 +754,18 @@ describe('wastage (FR-RPT-04)', () => {
     const after = await h.as('inventory_officer').get<WastageBody>('/inventory/wastage?days=30');
     expect(quality(after.body)).toBe(quality(before.body) + 1);
     expect(after.body.unitsDiscarded).toBe(before.body.unitsDiscarded + 1);
+    const snapshot = await h.as('inventory_officer').get<{
+      shelf: { id: string }[];
+      losses: { units: number }[];
+      recorded: number;
+      ledger: { opening: number; entered: number; left: number };
+    }>('/inventory/planning?days=30');
+    expect(snapshot.status, JSON.stringify(snapshot.body)).toBe(200);
+    const { shelf, losses, recorded, ledger } = snapshot.body;
+    expect(shelf.map((row) => row.id)).not.toContain(requested.body.unit.unitNumber);
+    expect(shelf.map((row) => row.id)).toContain(proposed.body.unit.unitNumber);
+    expect(losses.reduce((n, row) => n + row.units, 0)).toBe(after.body.unitsDiscarded);
+    expect(ledger.opening + ledger.entered - ledger.left).toBe(recorded);
 
     // Counts only: no unit identifier leaves the endpoint.
     const lostUnit = await detail(lost);

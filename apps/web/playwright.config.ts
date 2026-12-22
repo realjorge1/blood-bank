@@ -28,13 +28,14 @@ export default defineConfig({
   workers: 1,
   retries: 0,
   // Dev-mode compilation of each screen on first visit is most of the time.
-  timeout: 15 * 60_000,
-  expect: { timeout: 30_000 },
+  timeout: 30 * 60_000,
+  expect: { timeout: 120_000 },
   reporter: process.env['CI'] === undefined ? 'list' : [['list'], ['html', { open: 'never' }]],
   use: {
     baseURL: `http://127.0.0.1:${String(WEB_PORT)}`,
     ...(channel === undefined ? {} : { channel }),
-    actionTimeout: 30_000,
+    reducedMotion: 'reduce',
+    actionTimeout: 120_000,
     navigationTimeout: 180_000,
     trace: 'retain-on-failure',
     screenshot: 'only-on-failure',
@@ -52,6 +53,7 @@ export default defineConfig({
       command: `npx next dev --turbopack --port ${String(WEB_PORT)} --hostname 127.0.0.1`,
       url: `http://127.0.0.1:${String(WEB_PORT)}/inventory/counts`,
       env: {
+        RAYON_NUM_THREADS: '2',
         HAEMOS_API_URL: `http://127.0.0.1:${String(API_PORT)}/api/v1`,
         HAEMOS_NEXT_DIST_DIR: '.next-e2e',
       },

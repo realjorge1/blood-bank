@@ -42,7 +42,7 @@ export class ApiError extends Error {
 export class ApiUnavailable extends Error {
   constructor() {
     super(
-      'The Haemos API is not answering. Start everything with `npm run dev` (or the API alone with `npm run dev:api`).',
+      'The HeartBeat API is not answering. Start everything with `npm run dev` (or the API alone with `npm run dev:api`).',
     );
     this.name = 'ApiUnavailable';
   }

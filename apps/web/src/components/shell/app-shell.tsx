@@ -4,9 +4,10 @@ import * as DialogPrimitive from '@radix-ui/react-dialog';
 import { ChevronRightIcon, DropletIcon, MenuIcon, UserRoundCogIcon, XIcon } from 'lucide-react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { type CSSProperties, type ReactNode, useCallback, useState } from 'react';
+import { type CSSProperties, type ReactNode, useCallback, useEffect, useState } from 'react';
 
 import { BloodGroupBadge } from '@/components/domain/blood-group-badge';
+import { Controls, type AlertItem } from './controls';
 import { ScanSearchTrigger } from '@/components/domain/scan-finder';
 import { BloodBagIcon } from '@/components/ui/blood-bag-icon';
 import type { BloodGroup } from '@/lib/domain/enums';
@@ -51,6 +52,8 @@ export interface GroupHolding {
 }
 
 export interface ShellNav {
+  readonly alerts?: AlertItem[];
+  readonly light?: boolean;
   readonly counts: Readonly<Partial<Record<string, NavCount>>>;
   readonly groups: readonly GroupHolding[];
   /** When the counts were read, already formatted for display. */
@@ -69,9 +72,9 @@ const WAVE_STEP_MS = 120;
 const TILE =
   'relative flex size-9 shrink-0 items-center justify-center rounded-[11px] border transition-[background-color,border-color,box-shadow] duration-200';
 const TILE_IDLE =
-  'border-white/[0.07] bg-[#161619] shadow-[inset_0_1px_0_rgba(255,255,255,0.04)] group-hover/item:border-white/[0.14] group-hover/item:bg-[#1c1c20]';
+  'border-white/[0.07] rail-tile bg-[var(--nav-tile)] shadow-[inset_0_1px_0_rgba(255,255,255,0.04)] group-hover/item:border-white/[0.14] group-hover/item:bg-[var(--nav-hover)]';
 const TILE_ACTIVE =
-  'border-primary/40 bg-[#122a30] shadow-[0_0_18px_-5px_var(--cyber-glow-strong),inset_0_1px_0_rgba(255,255,255,0.07)]';
+  'border-primary/40 rail-tile bg-[var(--nav-active)] shadow-[0_0_18px_-5px_var(--cyber-glow-strong),inset_0_1px_0_rgba(255,255,255,0.07)]';
 
 function rememberChoice(expanded: boolean): void {
   // A per-viewer layout preference, not clinical data. A year, site-wide.
@@ -85,7 +88,7 @@ function rememberChoice(expanded: boolean): void {
 /** The hexagonal mark with its slow halo: the one ornament with no job. */
 function LogoMark() {
   return (
-    <span className="relative flex size-10 shrink-0 items-center justify-center">
+    <span className="relative flex size-10 shrink-0 items-center justify-center rounded-xl rail-tile bg-[var(--nav-tile)]">
       <svg viewBox="0 0 40 40" className="absolute inset-0 size-10" aria-hidden="true">
         <defs>
           <linearGradient id="haemos-logo-edge" x1="0" y1="0" x2="1" y2="1">
@@ -101,7 +104,7 @@ function LogoMark() {
         />
       </svg>
       <span className="absolute inset-1 rounded-full bg-primary/10 blur-md motion-safe:animate-[pulse_4s_ease-in-out_infinite]" />
-      <DropletIcon className="relative size-4 text-primary" aria-hidden="true" />
+      <DropletIcon className="relative size-4 text-sidebar-icon" aria-hidden="true" />
     </span>
   );
 }
@@ -117,14 +120,14 @@ function SidebarHeader({ expanded }: { readonly expanded: boolean }) {
     >
       <Link
         href="/"
-        aria-label="haemos — overview"
+        aria-label="HeartBeat — overview"
         className="flex min-w-0 items-center gap-3 rounded-xl focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none"
       >
         <LogoMark />
         {expanded && (
           <span className="min-w-0 whitespace-nowrap">
             <span className="block text-[17px] leading-none font-semibold tracking-tight text-foreground">
-              haem<span className="text-primary">os</span>
+              Heart<span className="text-primary">Beat</span>
             </span>
             <span className="mt-1 block font-mono text-[10px] tracking-[0.2em] text-muted-foreground uppercase">
               blood bank
@@ -149,25 +152,24 @@ function SidebarToggle({
   readonly onToggle: () => void;
 }) {
   return (
-    <div className="group/item absolute top-14 right-0 z-50 translate-x-1/2 -translate-y-1/2">
+    <div className="absolute top-14 right-0 z-50 translate-x-1/2 -translate-y-1/2">
       <button
         type="button"
         onClick={onToggle}
         aria-label={expanded ? 'Close sidebar' : 'Open sidebar'}
         aria-expanded={expanded}
         aria-controls="haemos-sidebar"
-        className="flex size-8 items-center justify-center rounded-full border border-primary/50 bg-[#131317] text-primary shadow-[0_0_0_4px_var(--background),0_0_22px_-4px_var(--cyber-glow-strong),inset_0_1px_0_rgba(255,255,255,0.09)] transition-[transform,border-color,color,box-shadow] duration-200 hover:scale-110 hover:border-primary hover:text-white hover:shadow-[0_0_0_4px_var(--background),0_0_28px_-2px_var(--cyber-glow-strong),inset_0_1px_0_rgba(255,255,255,0.12)] focus-visible:ring-[3px] focus-visible:ring-ring/60 focus-visible:outline-none active:scale-95 motion-reduce:transition-none"
+        className="flex size-8 items-center justify-center rounded-full border border-primary/50 rail-tile bg-[var(--nav-handle)] text-primary shadow-[0_0_0_4px_var(--background),0_0_22px_-4px_var(--cyber-glow-strong),inset_0_1px_0_rgba(255,255,255,0.09)] transition-[transform,border-color,color,box-shadow] duration-200 hover:scale-110 hover:border-primary hover:text-white hover:shadow-[0_0_0_4px_var(--background),0_0_28px_-2px_var(--cyber-glow-strong),inset_0_1px_0_rgba(255,255,255,0.12)] focus-visible:ring-[3px] focus-visible:ring-ring/60 focus-visible:outline-none active:scale-95 motion-reduce:transition-none"
       >
         <ChevronRightIcon
           className={cn(
-            'size-4 transition-transform duration-300 motion-reduce:transition-none',
+            'size-4 text-sidebar-icon transition-transform duration-300 motion-reduce:transition-none',
             expanded && 'rotate-180',
           )}
           strokeWidth={2.6}
           aria-hidden="true"
         />
       </button>
-      <RailTooltip>{expanded ? 'Collapse sidebar · [' : 'Expand sidebar · ['}</RailTooltip>
     </div>
   );
 }
@@ -306,10 +308,7 @@ function NavItem({
           >
             <span className="nav-icon-hover" data-motion={motion}>
               <Icon
-                className={cn(
-                  'size-[18px] transition-colors duration-200',
-                  isActive && 'text-primary',
-                )}
+                className="size-[18px] text-sidebar-icon transition-colors duration-200"
                 strokeWidth={isActive ? 2.25 : 2}
               />
             </span>
@@ -517,7 +516,7 @@ function StockBars({
                 )
                 .join('; ')}
             </span>
-            <BloodBagIcon className="size-[18px]" />
+            <BloodBagIcon className="size-[18px] text-sidebar-icon" />
             {low > 0 && (
               <span
                 aria-hidden="true"
@@ -587,7 +586,7 @@ function SidebarBody({
   readonly onNavigate: (() => void) | undefined;
 }) {
   return (
-    <div className="relative flex h-full flex-col">
+    <div className={cn('relative flex h-full flex-col', !expanded && 'collapsed-rail')}>
       {/* Structure lines: a corner bracket at the foot, and a faint spine
           with a light travelling down it. Decoration only. */}
       <span
@@ -607,13 +606,13 @@ function SidebarBody({
 
       <SidebarHeader expanded={expanded} />
 
-      <div className={cn('pt-4 pb-5', expanded ? 'px-3' : 'px-[14px]')}>
+      <div className={cn('rail-search pt-4 pb-5', expanded ? 'px-3' : 'px-[14px]')}>
         <ScanSearchTrigger collapsed={!expanded} />
       </div>
 
       <div
         className={cn(
-          'min-h-0 flex-1 space-y-5 pb-2',
+          'rail-links min-h-0 flex-1 space-y-5 pb-2',
           expanded && 'overflow-x-hidden overflow-y-auto [scrollbar-width:thin]',
         )}
       >
@@ -621,7 +620,7 @@ function SidebarBody({
         <StockBars groups={nav.groups} expanded={expanded} />
       </div>
 
-      <div className="space-y-2 pt-4 pb-5">
+      <div className="rail-footer space-y-2 pt-4 pb-5">
         <div className={cn('group/item relative', expanded ? 'px-4' : 'flex justify-center')}>
           {/* The identity this build acts as is a development stub, not a
               login, and the band at the top names the role. This repeats it
@@ -629,7 +628,7 @@ function SidebarBody({
           {expanded ? (
             <p className="flex items-start gap-2 rounded-lg border border-caution/15 bg-caution/[0.04] px-2.5 py-2 text-[11px] leading-snug text-muted-foreground">
               <UserRoundCogIcon
-                className="mt-px size-3.5 shrink-0 text-caution"
+                className="size-6 shrink-0 rounded-md rail-tile bg-[var(--nav-tile)] p-1 text-caution"
                 aria-hidden="true"
               />
               <span>
@@ -642,7 +641,7 @@ function SidebarBody({
           ) : (
             <span
               tabIndex={0}
-              className="flex size-9 items-center justify-center rounded-[11px] border border-caution/20 bg-caution/[0.05] focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none"
+              className="flex size-9 items-center justify-center rounded-[11px] border border-caution/20 rail-tile bg-[var(--nav-tile)] focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none"
             >
               <UserRoundCogIcon className="size-4 text-caution" aria-hidden="true" />
               <span className="sr-only">
@@ -658,7 +657,15 @@ function SidebarBody({
   );
 }
 
-function TopBar({ asOf, onMenu }: { readonly asOf: string | null; readonly onMenu: () => void }) {
+function TopBar({
+  asOf,
+  onMenu,
+  nav,
+}: {
+  readonly asOf: string | null;
+  readonly onMenu: () => void;
+  nav: ShellNav;
+}) {
   const pathname = usePathname();
   const section = sectionFor(pathname);
   const Icon = section?.icon;
@@ -708,10 +715,13 @@ function TopBar({ asOf, onMenu }: { readonly asOf: string | null; readonly onMen
       </nav>
 
       {asOf !== null && (
-        <p className="ml-auto hidden shrink-0 font-mono text-xs text-muted-foreground sm:block">
+        <p className="ml-auto hidden shrink-0 font-mono text-xs text-muted-foreground md:block">
           Read at {asOf}
         </p>
       )}
+      <div className="ml-auto md:ml-0">
+        <Controls light={nav.light ?? false} alerts={nav.alerts} />
+      </div>
     </header>
   );
 }
@@ -736,19 +746,27 @@ export function AppShell({
     });
   }, []);
 
+  useEffect(() => {
+    function handleShortcut(event: KeyboardEvent) {
+      if (event.key !== '[' || event.defaultPrevented || event.repeat) return;
+      if (event.ctrlKey || event.metaKey || event.altKey || event.isComposing) return;
+      if (
+        event.target instanceof Element &&
+        event.target.closest(
+          'input, textarea, select, [contenteditable], [role="textbox"], [role="dialog"]',
+        )
+      )
+        return;
+      if (window.matchMedia?.('(width < 64rem)').matches) return;
+      event.preventDefault();
+      toggle();
+    }
+    document.addEventListener('keydown', handleShortcut);
+    return () => document.removeEventListener('keydown', handleShortcut);
+  }, [toggle]);
+
   return (
-    <div
-      className="flex min-h-screen pt-7"
-      // `[` toggles the rail, as in most editors — but never while typing:
-      // a scan or a reason being entered must not move the layout.
-      onKeyDown={(event) => {
-        if (event.key !== '[' || event.ctrlKey || event.metaKey || event.altKey) return;
-        const target = event.target as HTMLElement;
-        if (target.closest('input, textarea, select, [contenteditable="true"]') !== null) return;
-        event.preventDefault();
-        toggle();
-      }}
-    >
+    <div className="flex min-h-screen pt-7">
       <aside
         id="haemos-sidebar"
         aria-label="Sidebar"
@@ -761,12 +779,18 @@ export function AppShell({
 
       <div className="min-w-0 flex-1">
         <TopBar
+          nav={nav}
           asOf={nav.asOf}
           onMenu={() => {
             setDrawerOpen(true);
           }}
         />
-        <main className="mx-auto w-full max-w-[1400px] px-4 pt-8 pb-28 sm:px-6 lg:px-10">
+        <main
+          ref={(node) => {
+            if (node) node.dataset['interactive'] = 'true';
+          }}
+          className="mx-auto w-full max-w-[1400px] px-4 pt-8 pb-28 sm:px-6 lg:px-10"
+        >
           {children}
         </main>
       </div>

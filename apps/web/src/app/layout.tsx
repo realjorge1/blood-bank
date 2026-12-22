@@ -24,7 +24,7 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: 'Haemos — Blood Banking Management',
+  title: 'HeartBeat — Blood Banking Management',
   description:
     'Donor, donation, laboratory, inventory and cold-chain management for a blood bank, with a release gate that refuses by default.',
 };
@@ -51,6 +51,24 @@ async function loadShellNav(): Promise<ShellNav> {
       },
       groups: levels.map((l) => ({ group: l.group, available: l.available, minimum: l.minimum })),
       asOf: formatInstant(summary.now),
+      alerts: [
+        {
+          label: 'Red-cell groups below minimum',
+          href: '/planning/stock',
+          count: levels.filter((l) => l.available < l.minimum).length,
+        },
+        {
+          label: 'Expiring within 48 hours, including reservations',
+          href: '/planning/expiry',
+          count: summary.expiringWithin48h,
+        },
+        {
+          label: 'Open temperature excursions',
+          href: '/cold-chain',
+          count: summary.openExcursions,
+        },
+        { label: 'Units in quarantine', href: '/lab', count: summary.unitsQuarantined },
+      ],
     };
   } catch {
     return { counts: {}, groups: [], asOf: null };
@@ -79,8 +97,9 @@ export default async function RootLayout({
   // Collapsed to the icon rail unless the reader chose otherwise.
   const sidebarExpanded = cookieStore.get(SIDEBAR_COOKIE)?.value === 'expanded';
 
+  const light = cookieStore.get('haemos_theme')?.value === 'light';
   return (
-    <html lang="en">
+    <html lang="en" className={light ? 'light' : ''}>
       <body className={`${geistSans.variable} ${geistMono.variable} antialiased`}>
         <KineticGrid globalColor="graphite">
           <ScanFinderProvider>
@@ -93,7 +112,7 @@ export default async function RootLayout({
               facility={identity?.facility?.name ?? null}
             />
 
-            <AppShell nav={nav} initiallyExpanded={sidebarExpanded}>
+            <AppShell nav={{ ...nav, light }} initiallyExpanded={sidebarExpanded}>
               {children}
             </AppShell>
             <ScanFab />

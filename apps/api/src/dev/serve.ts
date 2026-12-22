@@ -124,7 +124,10 @@ async function main(): Promise<void> {
 
   mkdirSync(pgDir, { recursive: true });
   const secrets = loadOrCreateSecrets();
-  const pglite = await PGlite.create({ dataDir: pgDir, parsers: PGLITE_PARSERS });
+  const pglite = await PGlite.create({
+    dataDir: process.env['HAEMOS_E2E_MEMORY'] === '1' ? 'memory://' : pgDir,
+    parsers: PGLITE_PARSERS,
+  });
 
   await migrate(pglite, log);
 

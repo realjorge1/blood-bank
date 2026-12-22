@@ -47,7 +47,7 @@ async function actAs(page: Page, role: Role): Promise<void> {
  * is a soft navigation, and waitForURL can wait for a load event that never fires.
  */
 async function settle(page: Page): Promise<void> {
-  await page.waitForLoadState('networkidle');
+  await expect(page.getByRole('main')).toHaveAttribute('data-interactive', 'true');
 }
 
 async function visit(page: Page, path: string): Promise<void> {
@@ -56,7 +56,7 @@ async function visit(page: Page, path: string): Promise<void> {
 }
 
 /** The form whose submit button carries this name. */
-function formWith(scope: Page | Locator, button: string | RegExp): Locator {
+function formWith(scope: Page, button: string | RegExp): Locator {
   return scope.locator('form').filter({ has: scope.getByRole('button', { name: button }) });
 }
 
@@ -175,7 +175,12 @@ test('a donation from donor to released stock, an excursion, and a count', async
   const scanBack = formWith(page, 'Verify label');
   await scanBack.getByLabel('Scan the label on the bag').fill(unitNumber);
   await scanBack.getByRole('button', { name: 'Verify label' }).click();
-  await expect(badge(page, /^Verified /)).toBeVisible();
+  await expect(
+    page
+      .getByRole('region', { name: 'Label' })
+      .locator('[data-slot="state-badge"]')
+      .filter({ hasText: /Verified \d/ }),
+  ).toBeVisible();
 
   // -------------------------------------------------------------------------
   // Release, by a third person who neither tested nor prepared it (SOD-3)
@@ -200,7 +205,9 @@ test('a donation from donor to released stock, an excursion, and a count', async
       'xpath=ancestor::div[.//summary[contains(normalize-space(.), "Record a reading")]][1]',
     );
   await fridge.locator('summary', { hasText: 'Record a reading' }).click();
-  const reading = formWith(fridge, 'Record reading');
+  const reading = fridge
+    .locator('form')
+    .filter({ has: page.getByRole('button', { name: 'Record reading' }) });
   await reading.getByLabel('Temperature (°C)').fill('9.5');
   await reading.getByRole('button', { name: 'Record reading' }).click();
   const opened = reading.getByRole('status');
@@ -222,7 +229,7 @@ test('a donation from donor to released stock, an excursion, and a count', async
   await settle(page);
 
   const decide = formWith(page, 'Record disposition');
-  await decide.getByLabel('Decision').selectOption('retained');
+  await decide.getByLabel('Decision', { exact: true }).selectOption('retained');
   await decide
     .getByLabel('Basis for the decision')
     .fill('Peak 9.5 °C for minutes, within the red cell tolerance');
@@ -266,4 +273,18 @@ test('a donation from donor to released stock, an excursion, and a count', async
     .fill('Clean count of issue fridge 1; nothing to resolve');
   await reconcile.getByRole('button', { name: /^Reconcile SC-/ }).click();
   await expect(badge(page, 'Reconciled')).toBeVisible();
+  await actAs(page, 'inventory_officer');
+  await visit(page, '/inventory?status=available');
+  await expect(page.getByRole('main')).toContainText(unitNumber);
+  await visit(page, '/');
+  await expect(page.getByRole('main')).toContainText(/Units available\s*1/);
+  await visit(page, '/planning');
+  await expect(page.getByRole('main')).toContainText(/Available now\s*1/);
+  const file = page.waitForEvent('download');
+  await page.getByText('Export JSON report').click();
+  const contents = await (await file).createReadStream();
+  let json = '';
+  for await (const chunk of contents) json += String(chunk);
+  expect(JSON.parse(json)).toMatchObject({ usable: 1, recordedAvailable: 1, variance: 0 });
+  await page.screenshot({ path: 'test-results/planning.png' });
 });

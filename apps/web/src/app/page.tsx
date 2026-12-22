@@ -34,8 +34,6 @@ import {
 } from '@/lib/format';
 import { expiryBandTone } from '@/lib/presentation';
 
-/** The API's page size for unit lists; a list this long may have been cut. */
-const UNIT_PAGE = 200;
 const WASTAGE_DAYS = 30;
 
 /**
@@ -53,21 +51,23 @@ export default async function OverviewPage() {
     stockLevels(),
     coldChainDevices(),
     labWorklist(),
-    listUnits(),
-    // Its own list: the one above mixes every status, so a busy quarantine
-    // could push issuable units out of its first page.
+    Promise.all(
+      (['quarantined', 'reserved', 'in_preparation'] as const).map((status) =>
+        listUnits({ status }),
+      ),
+    ).then((pages) => pages.flat()),
     listUnits({ status: 'available' }),
     wastage(WASTAGE_DAYS),
   ]);
-  const pressure = expiryPressure(available, { truncated: available.length >= UNIT_PAGE });
+  const pressure = expiryPressure(available, { truncated: false });
   const pressing = pressure.critical + pressure.soon;
-  const wasted = waste.unitsDiscarded + waste.donationsDiscarded;
+  const wasted = waste.unitsDiscarded;
 
   const date = headlineDate(summary.now);
   const belowMinimum = levels.filter((l) => l.available < l.minimum);
 
   const horizon = expiryHorizon(
-    units.map(({ unit }) => ({
+    [...units, ...available].map(({ unit }) => ({
       status: unit.status,
       origin: unit.origin,
       expiresAt: unit.expiresAt,
@@ -84,7 +84,7 @@ export default async function OverviewPage() {
   // The red cell unit that expires first on the shelf — first-expiry,
   // first-out. Shown on the label illustration; the inventory screen is where
   // a unit is actually chosen.
-  const firstToExpire = units
+  const firstToExpire = available
     .filter(({ unit }) => unit.status === 'available' && unit.componentClass === 'red_cells')
     .sort((a, b) => Date.parse(a.unit.expiresAt) - Date.parse(b.unit.expiresAt))[0];
   const firstGroup = firstToExpire?.group ?? null;
@@ -105,6 +105,9 @@ export default async function OverviewPage() {
                 Open inventory
                 <ArrowRightIcon className="size-4" />
               </Link>
+            </Button>
+            <Button variant="outline" asChild>
+              <Link href="/planning">Planning &amp; reports</Link>
             </Button>
             <Button variant="outline" asChild>
               <Link href="/lab">Laboratory queue</Link>
@@ -374,7 +377,7 @@ export default async function OverviewPage() {
                 <Kicker>Use first</Kicker>
                 <p className="mt-3 flex items-baseline gap-2">
                   <span className="text-4xl font-medium tracking-tight text-foreground">
-                    {pressure.atLeast ? `${String(pressing)}+` : pressing}
+                    {pressing}
                   </span>
                   <span className="text-sm text-muted-foreground">
                     issuable unit{pressing === 1 ? '' : 's'} close to expiry
@@ -401,8 +404,6 @@ export default async function OverviewPage() {
             <p className="mt-3 text-sm text-muted-foreground">
               First-expiry, first-out. “Soon” is measured per component — two days for platelets, a
               week for red cells, a month for frozen plasma.
-              {pressure.atLeast &&
-                ' Counted from the 200 soonest-expiring units; there may be more.'}
             </p>
 
             {pressure.first.length === 0 ? (
@@ -454,7 +455,7 @@ export default async function OverviewPage() {
                 <span className="text-4xl font-medium tracking-tight text-foreground">
                   {wasted}
                 </span>
-                <span className="text-sm text-muted-foreground">discarded</span>
+                <span className="text-sm text-muted-foreground">units discarded</span>
               </p>
               <p className="mt-1.5 font-mono text-xs text-muted-foreground">
                 {waste.unitsDiscarded} unit{waste.unitsDiscarded === 1 ? '' : 's'} ·{' '}

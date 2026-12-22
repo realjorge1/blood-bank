@@ -82,7 +82,7 @@ describe('one open/close control, on the rail’s edge', () => {
     expect(within(sidebar()).queryByRole('button', { name: 'Close sidebar' })).toBeNull();
 
     act(() => {
-      fireEvent.keyDown(sidebar(), { key: '[' });
+      fireEvent.keyDown(document.body, { key: '[' });
     });
     expect(within(sidebar()).getByRole('button', { name: 'Close sidebar' })).toBeInTheDocument();
   });
@@ -92,7 +92,7 @@ describe('the control is its own button, not the logo', () => {
   it('leaves the mark as a plain link home, collapsed and expanded', () => {
     for (const expanded of [false, true]) {
       const { unmount } = renderShell(expanded);
-      const home = within(sidebar()).getByRole('link', { name: 'haemos — overview' });
+      const home = within(sidebar()).getByRole('link', { name: 'HeartBeat — overview' });
       expect(home).toHaveAttribute('href', '/');
       expect(within(home).queryByRole('button')).toBeNull();
       expect(

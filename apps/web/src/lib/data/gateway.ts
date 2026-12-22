@@ -158,8 +158,22 @@ export async function listUnits(filters: UnitFilters = {}): Promise<readonly Uni
   if (filters.locationId !== undefined) params.set('locationId', filters.locationId);
 
   const now = serverNow();
-  const page = await apiGet<Page<UnitView>>(`/units?${params.toString()}`);
-  return page.data.map((unit) => toRow(unit, now));
+  const rows = new Map<string, UnitRow>();
+  const seen = new Set<string>();
+  for (;;) {
+    const page = await apiGet<Page<UnitView>>(`/units?${params.toString()}`);
+    for (const unit of page.data) {
+      const row = toRow(unit, now);
+      rows.set(row.unit.id, row);
+    }
+    if (!page.page.hasMore) break;
+    const next = page.page.nextCursor;
+    if (!next || seen.has(next))
+      throw new Error('Inventory cursor did not advance. Refresh the list.');
+    seen.add(next);
+    params.set('cursor', next);
+  }
+  return [...rows.values()];
 }
 
 export interface ReleaseStatus {

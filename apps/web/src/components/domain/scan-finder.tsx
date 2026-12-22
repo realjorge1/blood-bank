@@ -375,7 +375,7 @@ export function ScanSearchTrigger({ collapsed = false }: { readonly collapsed?: 
         collapsed ? 'justify-center px-0' : 'px-3',
       )}
     >
-      <SearchIcon className="size-4 shrink-0" aria-hidden="true" />
+      <SearchIcon className="size-4 shrink-0 text-sidebar-icon" aria-hidden="true" />
       <span className={cn('flex-1 text-left', collapsed && 'sr-only')}>Scan or find</span>
       {!collapsed && (
         <span aria-hidden="true" className="flex gap-1">
@@ -409,7 +409,7 @@ export function ScanFab() {
       onClick={() => {
         open(ref.current);
       }}
-      className="fixed right-5 bottom-5 z-40 flex size-14 items-center justify-center rounded-full border border-white/[0.1] bg-[#18181b]/80 text-foreground shadow-[0_8px_30px_-6px_rgba(0,0,0,0.7),inset_0_1px_0_0_rgba(255,255,255,0.06)] backdrop-blur-md transition-[transform,border-color] hover:scale-[1.04] hover:border-primary/40 focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none"
+      className="fixed right-5 bottom-5 z-40 flex size-14 items-center justify-center rounded-full border border-white/[0.1] bg-popover/80 text-foreground shadow-[0_8px_30px_-6px_rgba(0,0,0,0.7),inset_0_1px_0_0_rgba(255,255,255,0.06)] backdrop-blur-md transition-[transform,border-color] hover:scale-[1.04] hover:border-primary/40 focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none"
     >
       <ScanTextIcon className="size-6" aria-hidden="true" />
     </button>

@@ -1,3 +1,5 @@
+'use client';
+import { useState } from 'react';
 import Link from 'next/link';
 
 import { BloodGroupBadge } from '@/components/domain/blood-group-badge';
@@ -19,10 +21,23 @@ import type { StockLevel } from '@/components/domain/stock-meter';
 export function GroupColumns({ levels }: { readonly levels: readonly StockLevel[] }) {
   const ceiling = Math.max(1, ...levels.map((l) => Math.max(l.available, l.minimum)));
   const PLOT = 196;
+  const [active, setActive] = useState<StockLevel>();
 
   return (
     <div>
-      <ul className="grid grid-cols-8 items-end gap-2 sm:gap-3">
+      <p className="mb-4 min-h-10 text-sm" aria-live="polite">
+        {active
+          ? active.group +
+            ' · ' +
+            String(active.available) +
+            ' available · minimum ' +
+            String(active.minimum) +
+            ' · ' +
+            String(Math.max(0, active.minimum - active.available)) +
+            ' short'
+          : 'Focus or hover over a group for its stock gap. Select to view units.'}
+      </p>
+      <ul className="grid grid-cols-4 items-end gap-2 sm:grid-cols-8 sm:gap-3">
         {levels.map((level) => {
           const low = level.available < level.minimum;
           const height = Math.max(4, Math.round((level.available / ceiling) * PLOT));
@@ -31,6 +46,8 @@ export function GroupColumns({ levels }: { readonly levels: readonly StockLevel[
           return (
             <li key={level.group}>
               <Link
+                onFocus={() => setActive(level)}
+                onMouseEnter={() => setActive(level)}
                 href={`/inventory?component=red_cells&status=available&group=${encodeURIComponent(level.group)}`}
                 className="group/col flex flex-col items-center gap-2 rounded-lg focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none"
               >

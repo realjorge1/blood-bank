@@ -15,6 +15,7 @@ import {
   type ModuleDeps,
 } from '../shared.js';
 import * as service from './service.js';
+import { Scenario, Limits, saveRun, saveLimits } from './plans.js';
 
 const UnitStatus = z.enum([
   'in_preparation',
@@ -98,6 +99,30 @@ const NewLocationBody = z.object({
 export function inventoryRoutes(deps: ModuleDeps) {
   return (app: FastifyInstance, _options: unknown, done: (error?: Error) => void): void => {
     const route = routeBuilder(app, deps.db);
+    route({
+      method: 'POST',
+      url: '/inventory/planning/runs',
+      permission: 'inventory:read',
+      alsoRequires: ['unit:read'],
+      body: Scenario,
+      handler: ({ ctx, body }) => saveRun(deps, ctx, body),
+    });
+    route({
+      method: 'POST',
+      url: '/inventory/planning/limits',
+      permission: 'facility:threshold:manage',
+      body: Limits,
+      handler: ({ ctx, body }) => saveLimits(deps, ctx, body),
+    });
+
+    route({
+      method: 'GET',
+      url: '/inventory/planning',
+      permission: 'inventory:read',
+      alsoRequires: ['unit:read'],
+      query: WastageQuery,
+      handler: ({ ctx, query }) => service.planningSnapshot(deps, ctx, query.days),
+    });
 
     route({
       method: 'GET',

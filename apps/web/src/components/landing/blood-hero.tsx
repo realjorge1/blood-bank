@@ -42,6 +42,7 @@ const INK: Record<string, readonly [number, number, number]> = {
   // The brand crimson (#c81e3c), a touch lifted to hold on graphite.
   crimson: [0.86, 0.16, 0.27],
   grey: [0.66, 0.66, 0.7],
+  navy: [0.13, 0.24, 0.34],
 };
 
 type Mode = 'pending' | 'live' | 'still';
@@ -56,7 +57,9 @@ function measureHeading(heading: HTMLElement, frame: DOMRect): HeadingLine[] {
   const lines: HeadingLine[] = [];
   for (const span of heading.querySelectorAll<HTMLElement>('[data-hero-ink]')) {
     const style = getComputedStyle(span);
-    const ink = INK[span.dataset.heroInk ?? ''] ?? INK.grey;
+    const light = document.documentElement.classList.contains('light');
+    const key = light && span.dataset.heroInk === 'grey' ? 'navy' : span.dataset.heroInk;
+    const ink = INK[key ?? ''] ?? INK.grey;
     if (ink === undefined) continue;
     const raw = span.dataset.heroText ?? span.textContent;
     const text = style.textTransform === 'uppercase' ? raw.toUpperCase() : raw;
@@ -115,6 +118,7 @@ export function BloodHero({
     const life = { cancelled: false };
     let field: ParticleField | null = null;
     let resizeObserver: ResizeObserver | null = null;
+    let themeObserver: MutationObserver | null = null;
     let viewObserver: IntersectionObserver | null = null;
     let resizeTimer = 0;
     let lastSize = '';
@@ -221,6 +225,11 @@ export function BloodHero({
           resizeTimer = window.setTimeout(build, 140);
         });
         resizeObserver.observe(root);
+        themeObserver = new MutationObserver(() => {
+          lastSize = '';
+          build();
+        });
+        themeObserver.observe(document.documentElement, { attributeFilter: ['class'] });
 
         viewObserver = new IntersectionObserver(([entry]) => {
           inView = entry?.isIntersecting ?? true;
@@ -244,6 +253,7 @@ export function BloodHero({
       life.cancelled = true;
       window.clearTimeout(resizeTimer);
       resizeObserver?.disconnect();
+      themeObserver?.disconnect();
       viewObserver?.disconnect();
       document.removeEventListener('visibilitychange', onVisibility);
       window.removeEventListener('pointermove', onMove);
@@ -284,14 +294,14 @@ export function BloodHero({
             <span
               data-hero-ink="crimson"
               data-hero-text="Donate blood"
-              className="block font-extrabold whitespace-nowrap text-[#dc2a45] transition-colors duration-300 group-data-[particles=live]/hero:text-transparent"
+              className="block font-extrabold whitespace-nowrap text-[var(--hero-red,#dc2a45)] transition-colors duration-300 group-data-[particles=live]/hero:text-transparent"
             >
               Donate blood
             </span>{' '}
             <span
               data-hero-ink="grey"
               data-hero-text="Save a life"
-              className="block font-normal whitespace-nowrap text-[#a8a8b3] transition-colors duration-300 group-data-[particles=live]/hero:text-transparent"
+              className="block font-semibold tracking-tight whitespace-nowrap text-[var(--hero-ink)] italic transition-colors duration-300 group-data-[particles=live]/hero:text-transparent"
             >
               Save a life
             </span>
@@ -310,7 +320,7 @@ export function BloodHero({
             the still artwork appears only if they cannot be. A dark pool
             behind it quiets the background grid. */}
         <div ref={artRef} aria-hidden="true" className="relative h-[280px] sm:h-[320px] md:h-auto">
-          <span className="pointer-events-none absolute -inset-16 -z-10 rounded-full bg-[radial-gradient(closest-side,rgba(14,14,16,0.92),rgba(14,14,16,0.6)_55%,transparent)]" />
+          <span className="pointer-events-none absolute -inset-16 -z-10 rounded-full bg-[radial-gradient(closest-side,var(--hero-halo),transparent)]" />
           <span className="pointer-events-none absolute -inset-8 -z-10 rounded-full bg-[radial-gradient(closest-side,rgba(24,206,242,0.07),transparent_70%)]" />
           {mode === 'still' && (
             <img

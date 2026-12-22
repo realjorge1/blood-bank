@@ -35,7 +35,7 @@ export function IdentityBand({
   readonly facility: string | null;
 }) {
   return (
-    <div className="fixed inset-x-0 top-0 z-50 flex h-7 items-center justify-center gap-3 border-b border-caution/25 bg-[#15130d] px-3 font-mono text-[11px] tracking-wide text-caution">
+    <div className="fixed inset-x-0 top-0 z-50 flex h-7 items-center justify-center gap-3 border-b border-caution/25 bg-[var(--dev-band)] px-3 font-mono text-[11px] tracking-wide text-caution">
       <UserRoundCogIcon className="size-3.5 shrink-0" aria-hidden="true" />
       <span className="hidden sm:inline">DEV IDENTITY — not a login ·</span>
       <form action={setDevRole} className="flex items-center gap-2">

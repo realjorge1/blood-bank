@@ -43,7 +43,7 @@ export function UnitLabelCard({
         <div className="relative flex items-center justify-between">
           <span className="flex items-center gap-1 text-[9px] font-medium tracking-wide text-white/70">
             <DropletIcon className="size-2.5 text-primary" aria-hidden="true" />
-            haemos
+            HeartBeat
           </span>
           <span className="rounded border border-white/15 px-1 font-mono text-[11px] font-semibold text-white/90">
             {group}

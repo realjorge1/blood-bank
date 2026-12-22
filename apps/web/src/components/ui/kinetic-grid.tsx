@@ -71,6 +71,19 @@ const RESTING = {
   },
 } as const;
 
+const DAYLIGHT = {
+  resting: {
+    line: { r: 32, g: 104, b: 149, a: 0.095 },
+    node: { r: 10, g: 112, b: 161, a: 0.22 },
+    dots: 'rgba(25,96,145,0.055)',
+  },
+  bg: '#f2f6fa',
+  lineActive: { r: 0, g: 147, b: 203, a: 0.66 },
+  nodeActive: { r: 0, g: 119, b: 179, a: 0.95 },
+  glow: '15,185,232',
+  ripple: '0,133,194',
+};
+
 const THEMES = {
   default: {
     resting: RESTING.standard,
@@ -188,7 +201,10 @@ export default function KineticGrid({
       const { w: W, h: H, dpr } = sizeRef.current;
       const mouse = mouseRef.current;
       const ripples = ripplesRef.current;
-      const theme = THEMES[globalColor];
+      const theme =
+        globalColor === 'graphite' && document.documentElement.classList.contains('light')
+          ? DAYLIGHT
+          : THEMES[globalColor];
 
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       ctx.clearRect(0, 0, W, H);
@@ -398,6 +414,8 @@ export default function KineticGrid({
 
     setSize();
     window.addEventListener('resize', setSize);
+    const themeObserver = new MutationObserver(() => draw(performance.now()));
+    themeObserver.observe(document.documentElement, { attributeFilter: ['class'] });
 
     if (reduceMotion) {
       mouseRef.current = { ...OFFSCREEN };
@@ -410,6 +428,7 @@ export default function KineticGrid({
       return () => {
         window.removeEventListener('resize', setSize);
         window.removeEventListener('resize', paintStatic);
+        themeObserver.disconnect();
       };
     }
 
@@ -476,6 +495,7 @@ export default function KineticGrid({
     return () => {
       window.removeEventListener('resize', setSize);
       window.removeEventListener('mousemove', onMouseMove);
+      themeObserver.disconnect();
       window.removeEventListener('click', onClick);
       window.removeEventListener('mouseout', onMouseOut);
       window.removeEventListener(SCAN_ACCEPTED_EVENT, onScanAccepted);
