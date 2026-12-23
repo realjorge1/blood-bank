@@ -1,4 +1,5 @@
 import { vi } from 'vitest';
+vi.mock('./actions', () => ({ persistPlanning: vi.fn() }));
 vi.mock('next/navigation', () => ({ useRouter: () => ({ refresh: vi.fn() }) }));
 import { render, screen, fireEvent } from '@testing-library/react';
 import { it, expect } from 'vitest';

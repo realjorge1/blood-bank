@@ -30,7 +30,7 @@ export interface Migration {
 }
 
 export function migrationsDirectory(): string {
-  return join(dirname(fileURLToPath(import.meta.url)), 'migrations');
+  return join(dirname(fileURLToPath(import.meta.url)), '../../src/db/migrations');
 }
 
 const FILENAME_PATTERN = /^(\d{4})_([a-z0-9_]+)\.sql$/;

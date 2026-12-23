@@ -27,7 +27,12 @@ export interface StartOptions {
   readonly crypto: PhiCrypto;
 }
 
-export async function startServer(options: StartOptions): Promise<HaemosServer> {
+import type { AuthenticationDeps } from './plugins/authentication.js';
+
+export async function createServer(
+  options: StartOptions,
+  auth?: AuthenticationDeps,
+): Promise<HaemosServer> {
   const { config, db, crypto } = options;
 
   // The development identity stub resolves its seeded users as the platform
@@ -47,7 +52,7 @@ export async function startServer(options: StartOptions): Promise<HaemosServer> 
     // M1 supplies the real token verifier and session store. Failing closed
     // until then is deliberate: a verifier that accepted tokens would be
     // worse than one that accepts none.
-    auth: {
+    auth: auth ?? {
       verifyAccessToken: () => {
         throw new AuthenticationError(
           'TOKEN_INVALID',
@@ -65,6 +70,12 @@ export async function startServer(options: StartOptions): Promise<HaemosServer> 
     modules: { db, crypto },
   });
 
+  return app;
+}
+
+export async function startServer(options: StartOptions): Promise<HaemosServer> {
+  const { config, db } = options;
+  const app = await createServer(options);
   await app.listen({ port: config.PORT, host: config.HOST });
   app.log.info(
     { port: config.PORT, host: config.HOST, env: config.NODE_ENV },

@@ -1,25 +1,9 @@
-/**
- * The web app's only HTTP client for the API. Server-side only: pages and
- * server actions call it; the browser never talks to the API directly, so no
- * API address, header or identity ever lives in client JavaScript.
- *
- * Identity, while login does not exist: the development identity stub on the
- * API acts as a seeded user per role, chosen by the `X-Dev-Role` header. The
- * role comes from a cookie set by the DEV IDENTITY band. It is not a
- * credential — the API refuses to run the stub in production — and every act
- * is still authorised by the API as that role, so a refusal here is a real
- * refusal.
- */
-
+import { local, runtime, sessionCookie } from './runtime';
 import { cookies } from 'next/headers';
+import { redirect } from 'next/navigation';
 
 export const DEV_ROLE_COOKIE = 'haemos_dev_role';
 export const DEFAULT_DEV_ROLE = 'bb_admin';
-
-const API_BASE = (process.env['HAEMOS_API_URL'] ?? 'http://127.0.0.1:3001/api/v1').replace(
-  /\/$/,
-  '',
-);
 
 /** A refusal the API gave in words: what is wrong, and what to do. */
 export class ApiError extends Error {
@@ -42,7 +26,7 @@ export class ApiError extends Error {
 export class ApiUnavailable extends Error {
   constructor() {
     super(
-      'The HeartBeat API is not answering. Start everything with `npm run dev` (or the API alone with `npm run dev:api`).',
+      'HeartBeat could not reach its data service. Check the server logs and database connection.',
     );
     this.name = 'ApiUnavailable';
   }
@@ -72,29 +56,40 @@ async function send<T>(
     readonly idempotencyKey?: string;
   } = {},
 ): Promise<T> {
-  const headers: Record<string, string> = { 'x-dev-role': await devRole() };
+  const headers: Record<string, string> = {};
+  if (local) headers['x-dev-role'] = await devRole();
+  else {
+    const token = (await cookies()).get(sessionCookie)?.value;
+    if (!token && method === 'GET') redirect('/sign-in');
+    if (!token)
+      throw new ApiError(401, 'SIGN_IN_REQUIRED', 'Sign in to continue.', null, [], {}, {}, null);
+    headers['authorization'] = 'Bearer ' + token;
+  }
   if (options.body !== undefined) headers['content-type'] = 'application/json';
   if (options.reason !== undefined) headers['x-reason'] = options.reason;
   if (options.idempotencyKey !== undefined) headers['idempotency-key'] = options.idempotencyKey;
 
-  let response: Response;
+  let response: { status: number; text: string };
   try {
-    response = await fetch(`${API_BASE}${path}`, {
-      method,
-      headers,
-      ...(options.body !== undefined ? { body: JSON.stringify(options.body) } : {}),
-      // Clinical state is never served from a cache: a stale "available" is a
-      // unit someone else just quarantined.
-      cache: 'no-store',
-    });
+    const body = options.body === undefined ? undefined : JSON.stringify(options.body);
+    const external = local && process.env['HAEMOS_API_URL'];
+    if (external) {
+      const result = await fetch(external.replace(/\/$/, '') + path, {
+        method,
+        headers,
+        ...(body === undefined ? {} : { body }),
+        cache: 'no-store',
+      });
+      response = { status: result.status, text: await result.text() };
+    } else response = await (await runtime()).request(method, path, headers, body);
   } catch {
     throw new ApiUnavailable();
   }
-
-  const text = await response.text();
+  const { text } = response;
+  if (!local && method === 'GET' && response.status === 401) redirect('/sign-in');
   const parsed: unknown = text === '' ? null : JSON.parse(text);
 
-  if (!response.ok) {
+  if (response.status >= 400) {
     const envelope = (parsed ?? {}) as ErrorEnvelope;
     const error = envelope.error ?? {};
     const details = error.details ?? {};

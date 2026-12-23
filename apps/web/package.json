@@ -3,17 +3,22 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "description": "Haemos web application — the operational UI for the blood bank. Runs standalone against an in-memory demo store until the API modules land.",
+  "description": "HeartBeat full-stack application",
   "scripts": {
+    "predev": "npm run prepare:server",
+    "prepare:server": "npm run build --workspace @haemos/contracts && npm run build --workspace @haemos/api",
+    "prebuild": "npm run prepare:server",
     "dev": "next dev --turbopack --port 3000",
     "build": "next build",
     "start": "next start --port 3000",
+    "pretypecheck": "npm run prepare:server",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "test:watch": "vitest",
     "e2e": "playwright test"
   },
   "dependencies": {
+    "@haemos/api": "^0.1.0",
     "@radix-ui/react-accordion": "^1.2.12",
     "@radix-ui/react-dialog": "^1.1.15",
     "@radix-ui/react-label": "^2.1.8",
@@ -24,6 +29,7 @@
     "clsx": "^2.1.1",
     "lucide-react": "^0.544.0",
     "next": "^16.4.6",
+    "openid-client": "^6.9.1",
     "react": "^19.0.0",
     "react-dom": "^19.0.0",
     "tailwind-merge": "^3.3.1"

@@ -2,7 +2,7 @@
 
 /**
  * Every write the web app can make. Each is a server action that calls the
- * API — the only writer to the database — as the acting development role.
+ * API — the only writer to the database — as the current user.
  *
  * Nothing here decides anything. The API checks the permission, re-evaluates
  * every gate inside its transaction, and the database checks again. A refusal
@@ -159,6 +159,7 @@ const DEV_ROLES = new Set([
 
 /** Switch the development identity. Not a login: the API decides what it may do. */
 export async function setDevRole(form: FormData): Promise<void> {
+  if (process.env.NODE_ENV !== 'development' || process.env['VERCEL']) return;
   const role = text(form, 'role');
   if (role === undefined || !DEV_ROLES.has(role)) return;
   const store = await cookies();

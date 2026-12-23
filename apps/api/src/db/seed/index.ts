@@ -740,7 +740,7 @@ async function seedDevUsers(client: SeedClient, log: (m: string) => void): Promi
 
 // --- CLI -------------------------------------------------------------------
 
-if (isMainModule(import.meta.url)) {
+async function main(): Promise<void> {
   const databaseUrl = process.env['DATABASE_MIGRATION_URL'] ?? process.env['DATABASE_URL'];
 
   if (databaseUrl === undefined) {
@@ -761,3 +761,5 @@ if (isMainModule(import.meta.url)) {
     process.exit(1);
   }
 }
+
+if (isMainModule(import.meta.url)) void main();

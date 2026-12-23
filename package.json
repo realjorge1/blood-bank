@@ -14,14 +14,14 @@
     "apps/*"
   ],
   "scripts": {
-    "build": "npm run build --workspace @haemos/contracts && npm run build --workspace @haemos/api && npm run build --workspace @haemos/web",
+    "build": "npm run build --workspace @haemos/web",
     "typecheck": "npm run typecheck --workspaces --if-present",
     "lint": "eslint .",
     "lint:fix": "eslint . --fix",
     "format": "prettier --write \"**/*.{ts,tsx,json,md,css}\"",
     "format:check": "prettier --check \"**/*.{ts,tsx,json,md,css}\"",
     "test": "npm run test --workspaces --if-present",
-    "dev": "node scripts/dev.mjs",
+    "dev": "npm run dev:web",
     "dev:api": "npm run dev --workspace @haemos/api",
     "db:migrate": "npm run db:migrate --workspace @haemos/api",
     "db:verify": "npm run db:verify --workspace @haemos/api",

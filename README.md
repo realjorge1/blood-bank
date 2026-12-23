@@ -88,13 +88,15 @@ npm run db:migrate
 npm run db:seed
 
 npm run dev:pg --workspace @haemos/api   # the API on that database :3001
-npm run dev:web                          # the web app :3000
+HAEMOS_API_URL=http://127.0.0.1:3001/api/v1 npm run dev:web
 ```
 
 Or `./infra/scripts/dev-up.sh`. On a real database the API fails closed on
 authentication until module M1: use the path below to drive the app.
 
 ### Just run it
+
+See [single-deployment setup](docs/one-deployment.md) for production.
 
 No Docker, no database server, no login. The development API keeps its data in
 an embedded PostgreSQL (PGlite) under `apps/api/.data/`, applies the
@@ -103,7 +105,7 @@ the web app's DEV IDENTITY band selects:
 
 ```bash
 npm install
-npm run dev        # API :3001 + web app http://localhost:3000
+npm run dev        # One Next.js server at http://localhost:3000
 ```
 
 It starts empty: no donor, donation or unit exists until you record one.

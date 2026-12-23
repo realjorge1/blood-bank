@@ -1,3 +1,4 @@
+import { local, configured, sessionCookie } from '@/lib/data/runtime';
 import type { Metadata } from 'next';
 import { cookies } from 'next/headers';
 import { Geist, Geist_Mono } from 'next/font/google';
@@ -88,12 +89,38 @@ export default async function RootLayout({
 }: Readonly<{
   children: React.ReactNode;
 }>) {
-  const [nav, cookieStore, identity, role] = await Promise.all([
-    loadShellNav(),
-    cookies(),
-    whoAmI(),
-    devRole(),
-  ]);
+  const cookieStore = await cookies();
+  const ready = local || configured();
+  const identity = ready && (local || cookieStore.has(sessionCookie)) ? await whoAmI() : null;
+  if (!local && !identity)
+    return (
+      <html lang="en">
+        <body>
+          <main className="mx-auto max-w-lg space-y-5 px-6 py-24">
+            <h1 className="text-3xl font-bold">HeartBeat</h1>
+            {ready ? (
+              <>
+                {cookieStore.has(sessionCookie) && (
+                  <p>Your session has ended or the database is unavailable.</p>
+                )}
+                <a
+                  className="inline-block rounded-lg bg-rose-700 px-5 py-3 text-white"
+                  href="/auth/login"
+                >
+                  Sign in with your staff account
+                </a>
+              </>
+            ) : (
+              <p>
+                Setup incomplete. Ask the administrator to configure PostgreSQL, staff sign-in and
+                the server secrets before opening HeartBeat.
+              </p>
+            )}
+          </main>
+        </body>
+      </html>
+    );
+  const [nav, role] = await Promise.all([loadShellNav(), devRole()]);
   // Collapsed to the icon rail unless the reader chose otherwise.
   const sidebarExpanded = cookieStore.get(SIDEBAR_COOKIE)?.value === 'expanded';
 
@@ -103,14 +130,22 @@ export default async function RootLayout({
       <body className={`${geistSans.variable} ${geistMono.variable} antialiased`}>
         <KineticGrid globalColor="graphite">
           <ScanFinderProvider>
-            {/* Who the app is acting as, on every screen, while login does
-                not exist. Not a login: the API refuses its identity stub in
-                production, and authorises every act as the role shown. */}
-            <IdentityBand
-              displayName={identity?.displayName ?? null}
-              roleKey={role}
-              facility={identity?.facility?.name ?? null}
-            />
+            {local ? (
+              <IdentityBand
+                displayName={identity?.displayName ?? null}
+                roleKey={role}
+                facility={identity?.facility?.name ?? null}
+              />
+            ) : (
+              <form
+                action="/auth/logout"
+                method="post"
+                className="flex justify-end gap-4 p-2 text-sm"
+              >
+                <span>{identity?.displayName}</span>
+                <button type="submit">Sign out</button>
+              </form>
+            )}
 
             <AppShell nav={{ ...nav, light }} initiallyExpanded={sidebarExpanded}>
               {children}
