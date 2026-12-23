@@ -2,10 +2,9 @@
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "builds": [
     {
-      "src": "package.json",
+      "src": "apps/web/package.json",
       "use": "@vercel/next",
       "config": {
-        "rootDirectory": "apps/web",
         "outputDirectory": ".next"
       }
     }
