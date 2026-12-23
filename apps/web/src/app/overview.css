@@ -1,0 +1,51 @@
+@media (width < 380px) {
+  #haemos-hero-title {
+    font-size: 11.6cqi;
+  }
+}
+.stock-summary {
+  container-type: inline-size;
+}
+.stock-summary .cell-model {
+  position: absolute;
+  top: 0;
+  right: 10px;
+  width: 64px;
+  aspect-ratio: 1;
+  filter: drop-shadow(0 8px 10px #76052235);
+}
+.stock-summary canvas {
+  width: 100%;
+  height: 100%;
+}
+@container (min-width: 26rem) {
+  .stock-summary .cell-model {
+    top: 44%;
+    translate: 0 -50%;
+    width: min(32cqi, 168px);
+  }
+  .stock-summary .surface {
+    padding-right: min(35cqi, 188px);
+  }
+}
+@container (min-width: 48rem) {
+  .stock-summary .surface:has(.unit-art) + .cell-model {
+    right: 246px;
+  }
+}
+.cell-fallback {
+  position: absolute;
+  inset: 26% 15%;
+  rotate: -32deg;
+  border-radius: 50%;
+  background: radial-gradient(ellipse, #830521 5%, #ff1638 55%, #ff5262 69%, #aa0526);
+  box-shadow:
+    0 12px 0 #ac0823,
+    0 16px 20px #95082360;
+  animation: cell-float 4s ease-in-out infinite alternate;
+}
+@keyframes cell-float {
+  to {
+    transform: translateY(-8px) rotate(9deg);
+  }
+}

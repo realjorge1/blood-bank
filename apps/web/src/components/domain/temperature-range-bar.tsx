@@ -50,7 +50,7 @@ export function TemperatureRangeBar({
         </div>
       </div>
       <div
-        className="relative mt-1 h-4 font-mono text-[10px] text-muted-foreground"
+        className="relative mt-1 h-4 font-mono text-caption text-muted-foreground"
         aria-hidden="true"
       >
         <span className="absolute -translate-x-1/2" style={{ left: `${String(at(minC))}%` }}>

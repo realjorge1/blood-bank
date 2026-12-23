@@ -135,7 +135,7 @@ export default async function DonationsPage() {
                             <Link
                               key={unit.id}
                               href={`/inventory/${unit.unitNumber}`}
-                              className="font-mono text-[11px] hover:text-primary"
+                              className="font-mono text-caption hover:text-primary"
                             >
                               {unit.productCode}
                             </Link>

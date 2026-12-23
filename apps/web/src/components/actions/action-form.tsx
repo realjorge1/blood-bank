@@ -130,7 +130,7 @@ export function Outcome({ state }: { readonly state: ActionState }) {
           ))}
         </ul>
       )}
-      <p className="pl-6 font-mono text-[11px] text-muted-foreground">{state.code}</p>
+      <p className="pl-6 font-mono text-caption text-muted-foreground">{state.code}</p>
     </div>
   );
 }

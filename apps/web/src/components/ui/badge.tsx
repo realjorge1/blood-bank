@@ -14,7 +14,7 @@ import { cn } from '@/lib/utils';
  * red-green colour-blind reader cannot see.
  */
 const badgeVariants = cva(
-  'inline-flex w-fit shrink-0 items-center justify-center gap-1 overflow-hidden rounded-md border px-1.5 py-0.5 text-[11px] font-medium whitespace-nowrap',
+  'inline-flex w-fit shrink-0 items-center justify-center gap-1 overflow-hidden rounded-md border px-1.5 py-0.5 text-caption font-medium whitespace-nowrap',
   {
     variants: {
       variant: {

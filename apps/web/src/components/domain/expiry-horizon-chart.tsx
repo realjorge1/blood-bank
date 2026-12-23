@@ -131,10 +131,13 @@ export function ExpiryHorizonChart({ points }: { readonly points: readonly Horiz
   const step = niceStep(Math.max(maxTop, maxBottom, 1));
   const topMax = Math.max(step, Math.ceil(maxTop / step) * step);
   const bottomMax = Math.max(step, Math.ceil(maxBottom / step) * step);
-  const unitPx = (PLOT_HEIGHT - LABEL_BAND) / (topMax + bottomMax);
+  // Stagger adjacent weeks on narrow plots, keeping every date visible.
+  const compact = width < 480;
+  const band = compact ? 48 : LABEL_BAND;
+  const unitPx = ((compact ? 234 : PLOT_HEIGHT) - band) / (topMax + bottomMax);
 
   const topBase = PAD.top + topMax * unitPx;
-  const bottomBase = topBase + LABEL_BAND;
+  const bottomBase = topBase + band;
   const height = bottomBase + bottomMax * unitPx + PAD.bottom;
 
   const plotWidth = Math.max(0, width - PAD.left - PAD.right);
@@ -307,7 +310,7 @@ export function ExpiryHorizonChart({ points }: { readonly points: readonly Horiz
                     y={yTop(v)}
                     dy="0.32em"
                     textAnchor="end"
-                    className="fill-muted-foreground font-mono text-[11px]"
+                    className="fill-muted-foreground font-mono text-caption"
                   >
                     {v}
                   </text>
@@ -327,7 +330,7 @@ export function ExpiryHorizonChart({ points }: { readonly points: readonly Horiz
                     y={yBottom(v)}
                     dy="0.32em"
                     textAnchor="end"
-                    className="fill-muted-foreground font-mono text-[11px]"
+                    className="fill-muted-foreground font-mono text-caption"
                   >
                     {v}
                   </text>
@@ -339,11 +342,11 @@ export function ExpiryHorizonChart({ points }: { readonly points: readonly Horiz
                 <text
                   key={p.label}
                   x={xAt(i)}
-                  y={topBase + LABEL_BAND / 2}
+                  y={topBase + band / 2 + (compact ? (i % 2 === 0 ? -9 : 9) : 0)}
                   dy="0.32em"
                   textAnchor={i === 0 ? 'start' : i === points.length - 1 ? 'end' : 'middle'}
                   className={cn(
-                    'font-mono text-[11px]',
+                    'font-mono text-caption',
                     active === i ? 'fill-foreground' : 'fill-muted-foreground',
                   )}
                 >
@@ -402,7 +405,7 @@ export function ExpiryHorizonChart({ points }: { readonly points: readonly Horiz
                   x={label.x}
                   y={label.y}
                   textAnchor="middle"
-                  className="fill-foreground text-[11px]"
+                  className="fill-foreground text-caption"
                 >
                   {label.name}
                 </text>
@@ -462,9 +465,11 @@ export function ExpiryHorizonChart({ points }: { readonly points: readonly Horiz
               role="status"
               className="pointer-events-none absolute top-2 z-10 w-52 rounded-xl border border-white/10 bg-popover/95 p-3 text-xs shadow-[0_12px_40px_-8px_rgba(0,0,0,0.8)] backdrop-blur-md"
               style={
-                xAt(active) > width / 2
-                  ? { right: width - xAt(active) + 14 }
-                  : { left: xAt(active) + 14 }
+                width < 500
+                  ? { left: Math.max(0, (width - 208) / 2) }
+                  : xAt(active) > width / 2
+                    ? { right: width - xAt(active) + 14 }
+                    : { left: xAt(active) + 14 }
               }
             >
               <p className="mb-2 text-muted-foreground">

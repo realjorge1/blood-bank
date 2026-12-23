@@ -94,7 +94,7 @@ export function GatePanel({
                       {blocker.requiredAction}
                     </p>
 
-                    <p className="font-mono text-[10px] uppercase tracking-wider text-muted-foreground/70">
+                    <p className="font-mono text-caption uppercase tracking-wider text-muted-foreground/70">
                       {blocker.code}
                     </p>
                   </div>

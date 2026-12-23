@@ -1,3 +1,4 @@
+import { SectionArt } from '@/components/layout/section-art';
 import { ArrowLeftIcon } from 'lucide-react';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
@@ -51,22 +52,28 @@ export default async function ConsignmentPage({
 
       <header className="relative mb-6 surface p-5">
         <div className="flex flex-wrap items-start justify-between gap-6">
-          <div className="space-y-3">
-            <p className="text-xs text-muted-foreground">
-              Consignment from {consignment.supplier.name}
-            </p>
-            <h1 className="font-mono text-2xl font-bold tracking-tight">
-              {consignment.supplierReference}
-            </h1>
-            <div className="flex flex-wrap items-center gap-2">
-              <StateBadge tone={consignment.coldChainAcceptable ? 'cleared' : 'blocked'} size="md">
-                {consignment.coldChainAcceptable
-                  ? 'Cold chain acceptable'
-                  : 'Cold chain not acceptable'}
-              </StateBadge>
-              <StateBadge tone={consignment.supplier.status === 'active' ? 'cleared' : 'blocked'}>
-                {`Supplier ${humanise(consignment.supplier.status).toLowerCase()}`}
-              </StateBadge>
+          <div className="record-title">
+            <SectionArt />
+            <div className="space-y-3">
+              <p className="text-xs text-muted-foreground">
+                Consignment from {consignment.supplier.name}
+              </p>
+              <h1 className="font-mono text-2xl font-bold tracking-tight">
+                {consignment.supplierReference}
+              </h1>
+              <div className="flex flex-wrap items-center gap-2">
+                <StateBadge
+                  tone={consignment.coldChainAcceptable ? 'cleared' : 'blocked'}
+                  size="md"
+                >
+                  {consignment.coldChainAcceptable
+                    ? 'Cold chain acceptable'
+                    : 'Cold chain not acceptable'}
+                </StateBadge>
+                <StateBadge tone={consignment.supplier.status === 'active' ? 'cleared' : 'blocked'}>
+                  {`Supplier ${humanise(consignment.supplier.status).toLowerCase()}`}
+                </StateBadge>
+              </div>
             </div>
           </div>
           <dl className="grid grid-cols-2 gap-x-8 gap-y-3 text-sm sm:grid-cols-3">

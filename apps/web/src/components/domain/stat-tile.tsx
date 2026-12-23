@@ -21,6 +21,7 @@ export function StatTile({
   label,
   value,
   unit,
+  breakdown,
   sub,
   hint,
   state,
@@ -31,6 +32,7 @@ export function StatTile({
   readonly label: string;
   readonly value: string | number;
   readonly unit?: string;
+  readonly breakdown?: readonly { label: string; value: number }[];
   /** One line of context under the figure, set in mono. */
   readonly sub?: string;
   readonly hint?: string;
@@ -41,16 +43,36 @@ export function StatTile({
   readonly className?: string;
 }) {
   return (
-    <div className={cn('surface relative flex flex-col overflow-hidden p-5', className)}>
-      <div className="flex items-start justify-between gap-2">
-        <p className="text-sm text-muted-foreground">{label}</p>
-        {Icon !== undefined && <Icon className="size-4 shrink-0 text-muted-foreground/70" />}
+    <div
+      className={cn(
+        'surface @container relative flex min-w-0 flex-col overflow-hidden p-4 sm:p-5',
+        className,
+      )}
+    >
+      <div className="flex items-center gap-2.5">
+        {Icon !== undefined && (
+          <span
+            aria-hidden="true"
+            className="grid size-8 shrink-0 place-items-center rounded-xl border border-foreground/10 bg-background/50"
+          >
+            <Icon className="size-4 text-foreground" />
+          </span>
+        )}
+        <p className="text-sm font-semibold tracking-tight text-foreground">{label}</p>
       </div>
 
-      <p className="relative z-10 mt-3 flex items-baseline gap-1.5">
-        <span className="text-4xl font-medium tracking-tight text-foreground">{value}</span>
-        {unit !== undefined && <span className="text-sm text-muted-foreground">{unit}</span>}
-      </p>
+      <div className="relative z-10 mt-3 flex flex-wrap items-baseline gap-x-5 gap-y-2">
+        <p className="flex items-baseline gap-1.5">
+          <span className="text-4xl font-semibold tracking-tight text-foreground">{value}</span>
+          {unit !== undefined && <span className="text-sm text-muted-foreground">{unit}</span>}
+        </p>
+        {breakdown?.map((item) => (
+          <div key={item.label} className="border-l border-foreground/20 pl-3">
+            <div className="text-xl font-semibold tnum">{item.value}</div>
+            <div className="text-xs text-muted-foreground">{item.label}</div>
+          </div>
+        ))}
+      </div>
 
       {sub !== undefined && (
         <p className="relative z-10 mt-2 font-mono text-xs text-muted-foreground">{sub}</p>
@@ -71,7 +93,7 @@ export function StatTile({
       {aside !== undefined && (
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute inset-y-0 right-0 hidden items-center pr-6 sm:flex"
+          className="unit-art pointer-events-none absolute inset-y-0 right-0 hidden items-center pr-6 @min-[35rem]:flex"
         >
           {aside}
         </div>

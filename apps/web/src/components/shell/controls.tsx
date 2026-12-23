@@ -10,7 +10,7 @@ export function Controls({ alerts, light }: { alerts: AlertItem[] | undefined; l
   const [open, setOpen] = useState(false);
   const active = alerts?.filter((item) => item.count > 0);
   return (
-    <div className="flex shrink-0 items-center gap-1">
+    <div className="flex shrink-0 items-center rounded-2xl border border-border bg-popover/80 p-0.5 shadow-sm [&>button]:grid [&>button]:size-11 [&>button]:place-items-center [&>button]:rounded-xl lg:[&>button]:size-9">
       <button
         type="button"
         aria-label={day ? 'Use dark theme' : 'Use light theme'}

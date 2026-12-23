@@ -1,3 +1,4 @@
+import { SectionArt } from '@/components/layout/section-art';
 import { ArrowLeftIcon } from 'lucide-react';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
@@ -98,36 +99,39 @@ export default async function DonationPage({
 
       <header className="relative mb-6 surface p-5">
         <div className="flex flex-wrap items-start justify-between gap-6">
-          <div className="space-y-3">
-            <p className="text-xs text-muted-foreground">Donation</p>
-            <h1 className="font-mono text-2xl font-bold tracking-tight break-all">
-              {donation.din}
-            </h1>
-            <div className="flex flex-wrap items-center gap-2">
-              {group === null ? (
-                <StateBadge tone="caution" size="md">
-                  Group not determined
+          <div className="record-title">
+            <SectionArt />
+            <div className="space-y-3">
+              <p className="text-xs text-muted-foreground">Donation</p>
+              <h1 className="font-mono text-2xl font-bold tracking-tight break-all">
+                {donation.din}
+              </h1>
+              <div className="flex flex-wrap items-center gap-2">
+                {group === null ? (
+                  <StateBadge tone="caution" size="md">
+                    Group not determined
+                  </StateBadge>
+                ) : (
+                  <BloodGroupBadge group={group} size="lg" />
+                )}
+                <StateBadge
+                  tone={donationTone(donation.status, donation.testing?.passed ?? null)}
+                  size="md"
+                >
+                  {humanise(donation.status)}
                 </StateBadge>
-              ) : (
-                <BloodGroupBadge group={group} size="lg" />
-              )}
-              <StateBadge
-                tone={donationTone(donation.status, donation.testing?.passed ?? null)}
-                size="md"
-              >
-                {humanise(donation.status)}
-              </StateBadge>
-              {donation.testing === null ? (
-                <StateBadge tone="caution">Testing incomplete</StateBadge>
-              ) : donation.testing.passed ? (
-                <StateBadge tone="cleared">Panel complete and passed</StateBadge>
-              ) : (
-                <StateBadge tone="blocked">Panel failed</StateBadge>
-              )}
-              {donation.groupDiscrepancy !== null && (
-                <StateBadge tone="blocked">Group discrepancy</StateBadge>
-              )}
-              <Badge variant="outline">{DONATION_KIND_LABELS[donation.kind]}</Badge>
+                {donation.testing === null ? (
+                  <StateBadge tone="caution">Testing incomplete</StateBadge>
+                ) : donation.testing.passed ? (
+                  <StateBadge tone="cleared">Panel complete and passed</StateBadge>
+                ) : (
+                  <StateBadge tone="blocked">Panel failed</StateBadge>
+                )}
+                {donation.groupDiscrepancy !== null && (
+                  <StateBadge tone="blocked">Group discrepancy</StateBadge>
+                )}
+                <Badge variant="outline">{DONATION_KIND_LABELS[donation.kind]}</Badge>
+              </div>
             </div>
           </div>
 
@@ -341,7 +345,7 @@ export default async function DonationPage({
                         <TableCell className="text-sm">
                           {line.testName}
                           {line.mandatory && (
-                            <span className="ml-2 text-[10px] tracking-wide text-muted-foreground uppercase">
+                            <span className="ml-2 text-caption tracking-wide text-muted-foreground uppercase">
                               mandatory
                             </span>
                           )}

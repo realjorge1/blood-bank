@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { SectionArt } from '@/components/layout/section-art';
 import { apiGet } from '@/lib/data/api';
 import { can, me } from '@/lib/data/gateway';
 import type { Snapshot } from '@/lib/planning';
@@ -21,11 +22,12 @@ export async function PlanningScreen({
   return (
     <div className="space-y-5">
       <header className="flex flex-wrap justify-between items-center gap-4">
-        <div>
+        <div className="illustrated-title">
+          <SectionArt />
           <h1 className="text-3xl font-medium tracking-tight">
             {views.find(([key]) => key === section)?.[1] ?? 'Planning & reports'}
           </h1>
-          <p className="mt-2 text-sm text-muted-foreground">
+          <p className="text-sm text-muted-foreground">
             Shelf snapshot · {new Date(data.cutoff).toUTCString()}
           </p>
         </div>

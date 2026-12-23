@@ -104,7 +104,7 @@ export default async function ColdChainPage() {
               <div className="flex items-start justify-between gap-3">
                 <div>
                   <h3 className="text-sm font-semibold">{device.location.name}</h3>
-                  <p className="font-mono text-[11px] text-muted-foreground">
+                  <p className="font-mono text-caption text-muted-foreground">
                     {device.location.code}
                     {device.location.isQuarantineStore && ' · quarantine store'}
                   </p>

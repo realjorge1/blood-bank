@@ -129,7 +129,7 @@ function SidebarHeader({ expanded }: { readonly expanded: boolean }) {
             <span className="block text-[17px] leading-none font-semibold tracking-tight text-foreground">
               Heart<span className="text-primary">Beat</span>
             </span>
-            <span className="mt-1 block font-mono text-[10px] tracking-[0.2em] text-muted-foreground uppercase">
+            <span className="mt-1 block font-mono text-caption tracking-[0.2em] text-muted-foreground uppercase">
               blood bank
             </span>
           </span>
@@ -179,7 +179,7 @@ function RailTooltip({ children }: { readonly children: ReactNode }) {
   return (
     <span
       role="presentation"
-      className="pointer-events-none absolute top-1/2 left-full z-50 ml-4 -translate-y-1/2 translate-x-1 rounded-md border border-primary/25 bg-popover/95 px-2.5 py-1.5 font-mono text-[11px] tracking-wide whitespace-nowrap text-foreground opacity-0 shadow-[0_0_24px_-6px_var(--cyber-glow-strong)] backdrop-blur-md transition duration-150 group-hover/item:translate-x-0 group-hover/item:opacity-100 group-focus-visible/item:translate-x-0 group-focus-visible/item:opacity-100 group-focus-within/item:translate-x-0 group-focus-within/item:opacity-100 motion-reduce:transition-none"
+      className="pointer-events-none absolute top-1/2 left-full z-50 ml-4 -translate-y-1/2 translate-x-1 rounded-md border border-primary/25 bg-popover/95 px-2.5 py-1.5 font-mono text-caption tracking-wide whitespace-nowrap text-foreground opacity-0 shadow-[0_0_24px_-6px_var(--cyber-glow-strong)] backdrop-blur-md transition duration-150 group-hover/item:translate-x-0 group-hover/item:opacity-100 group-focus-visible/item:translate-x-0 group-focus-visible/item:opacity-100 group-focus-within/item:translate-x-0 group-focus-within/item:opacity-100 motion-reduce:transition-none"
     >
       <span className="absolute top-1/2 -left-[5px] size-2 -translate-y-1/2 rotate-45 border-b border-l border-primary/25 bg-popover" />
       {children}
@@ -200,7 +200,7 @@ function GroupHeading({
 }) {
   return (
     <p
-      className="relative mb-2 flex h-4 items-center pl-2 font-mono text-[10px] tracking-[0.2em] text-muted-foreground uppercase"
+      className="relative mb-2 flex h-4 items-center pl-2 font-mono text-caption tracking-[0.2em] text-muted-foreground uppercase"
       aria-hidden={!expanded}
     >
       <span
@@ -287,7 +287,7 @@ function NavItem({
           isActive
             ? 'font-semibold text-foreground'
             : 'font-normal text-muted-foreground hover:text-foreground',
-          expanded && (isActive ? 'bg-white/[0.045]' : 'hover:bg-white/[0.03]'),
+          expanded && (isActive ? 'bg-primary/10' : 'hover:bg-primary/5'),
         )}
       >
         <span
@@ -316,7 +316,7 @@ function NavItem({
           {count !== undefined && !expanded && count.value > 0 && (
             <span
               aria-hidden="true"
-              className="absolute -top-1.5 -right-2 min-w-[18px] rounded-full border border-white/10 bg-secondary px-1 text-center font-mono text-[10px] leading-4 text-foreground tnum"
+              className="absolute -top-1.5 -right-2 min-w-[18px] rounded-full border border-white/10 bg-secondary px-1 text-center font-mono text-caption leading-4 text-foreground tnum"
             >
               {count.value > 99 ? '99+' : count.value}
             </span>
@@ -435,7 +435,7 @@ function StockCard({
       className="pointer-events-none absolute top-1/2 left-full z-50 ml-4 w-[272px] -translate-y-1/2 translate-x-1 rounded-xl border border-primary/20 bg-popover/95 p-3.5 opacity-0 shadow-[0_18px_40px_-12px_rgba(0,0,0,0.9),0_0_24px_-8px_var(--cyber-glow-strong)] backdrop-blur-md transition duration-150 group-hover/item:translate-x-0 group-hover/item:opacity-100 group-focus-within/item:translate-x-0 group-focus-within/item:opacity-100 motion-reduce:transition-none"
     >
       <span className="absolute top-1/2 -left-[5px] size-2 -translate-y-1/2 rotate-45 border-b border-l border-primary/20 bg-popover" />
-      <p className="mb-3 flex items-center justify-between gap-2 font-mono text-[10px] tracking-[0.18em] whitespace-nowrap text-muted-foreground uppercase">
+      <p className="mb-3 flex items-center justify-between gap-2 font-mono text-caption tracking-[0.18em] whitespace-nowrap text-muted-foreground uppercase">
         Red cells available
         {low > 0 && (
           <span className="flex items-center gap-1 tracking-normal normal-case">
@@ -451,7 +451,7 @@ function StockCard({
           const minimumAt = Math.round((g.minimum / ceiling) * PLOT);
           return (
             <div key={g.group} className="flex flex-col items-center gap-1">
-              <span className="flex h-4 flex-col items-center justify-end font-mono text-[10px] leading-none text-foreground tnum">
+              <span className="flex h-4 flex-col items-center justify-end font-mono text-caption leading-none text-foreground tnum">
                 {below && <Notch className="mb-0.5 w-1.5" />}
                 {g.available}
               </span>
@@ -466,7 +466,7 @@ function StockCard({
                   style={{ bottom: minimumAt }}
                 />
               </span>
-              <span className="font-mono text-[10px] font-semibold text-muted-foreground">
+              <span className="font-mono text-caption font-semibold text-muted-foreground">
                 {g.group}
               </span>
             </div>
@@ -520,7 +520,7 @@ function StockBars({
             {low > 0 && (
               <span
                 aria-hidden="true"
-                className="absolute -top-1.5 -right-2.5 flex h-4 items-center gap-0.5 rounded-full border border-white/10 bg-secondary pr-1.5 pl-1 font-mono text-[10px] text-foreground tnum"
+                className="absolute -top-1.5 -right-2.5 flex h-4 items-center gap-0.5 rounded-full border border-white/10 bg-secondary pr-1.5 pl-1 font-mono text-caption text-foreground tnum"
               >
                 <Notch className="w-1.5 text-foreground/70" />
                 {low}
@@ -626,7 +626,7 @@ function SidebarBody({
               login, and the band at the top names the role. This repeats it
               where the reader's eye lands on the rail. */}
           {expanded ? (
-            <p className="flex items-start gap-2 rounded-lg border border-caution/15 bg-caution/[0.04] px-2.5 py-2 text-[11px] leading-snug text-muted-foreground">
+            <p className="flex items-start gap-2 rounded-lg border border-caution/15 bg-caution/[0.04] px-2.5 py-2 text-caption leading-snug text-muted-foreground">
               <UserRoundCogIcon
                 className="size-6 shrink-0 rounded-md rail-tile bg-[var(--nav-tile)] p-1 text-caution"
                 aria-hidden="true"
@@ -678,12 +678,12 @@ function TopBar({
       : null;
 
   return (
-    <header className="sticky top-7 z-30 flex h-14 items-center gap-3 border-b border-border bg-background/70 px-4 backdrop-blur-md sm:px-6 lg:px-10">
+    <header className="sticky top-7 z-30 flex h-14 items-center gap-2 border-b border-border bg-background/90 px-3 backdrop-blur-md sm:gap-3 sm:px-6 lg:px-10">
       <button
         type="button"
         onClick={onMenu}
         aria-label="Open navigation"
-        className="-ml-1.5 rounded-md p-1.5 text-muted-foreground transition-colors hover:bg-white/5 hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none lg:hidden"
+        className="-ml-1.5 grid size-11 shrink-0 place-items-center rounded-xl text-foreground hover:bg-muted focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none lg:hidden"
       >
         <MenuIcon className="size-5" aria-hidden="true" />
       </button>
@@ -693,12 +693,12 @@ function TopBar({
           <Link
             href={section.href}
             className={cn(
-              'flex shrink-0 items-center gap-2 transition-colors',
+              'flex min-w-0 items-center gap-2 font-medium transition-colors',
               detail === null ? 'text-foreground' : 'text-muted-foreground hover:text-foreground',
             )}
           >
-            <Icon className="size-4" aria-hidden="true" />
-            {section.label}
+            <Icon className="size-4 shrink-0 text-primary" aria-hidden="true" />
+            <span className="truncate">{section.label}</span>
           </Link>
         )}
         {detail !== null && (
@@ -714,15 +714,42 @@ function TopBar({
         )}
       </nav>
 
+      <svg className="heartbeat-signature hidden lg:block" aria-hidden="true" viewBox="0 0 132 32">
+        <path d="M1 17H30L35 12L40 17H51L56 24L62 3L68 29L74 14L78 17H91Q97 7 103 17H131" />
+      </svg>
       {asOf !== null && (
         <p className="ml-auto hidden shrink-0 font-mono text-xs text-muted-foreground md:block">
           Read at {asOf}
         </p>
       )}
-      <div className="ml-auto md:ml-0">
+      <div className={cn('shrink-0 lg:mr-14', asOf !== null ? 'ml-auto md:ml-2' : 'ml-auto')}>
         <Controls light={nav.light ?? false} alerts={nav.alerts} />
       </div>
     </header>
+  );
+}
+
+const shortcuts = [
+  ['/', 'Home'],
+  ['/donors', 'Donors'],
+  ['/inventory', 'Stock'],
+  ['/lab', 'Lab'],
+] as const;
+
+function MobileShortcuts() {
+  const current = sectionFor(usePathname());
+  return (
+    <nav aria-label="Quick access" className="mobile-shortcuts lg:hidden">
+      {shortcuts.map(([href, label]) => {
+        const Icon = SECTIONS.find((item) => item.href === href)?.icon;
+        return (
+          <Link key={href} href={href} aria-current={current?.href === href ? 'page' : undefined}>
+            {Icon && <Icon className="size-5" aria-hidden="true" />}
+            {label}
+          </Link>
+        );
+      })}
+    </nav>
   );
 }
 
@@ -738,6 +765,17 @@ export function AppShell({
 }) {
   const [expanded, setExpanded] = useState(initiallyExpanded);
   const [drawerOpen, setDrawerOpen] = useState(false);
+
+  // A hidden modal would otherwise keep focus trapped after rotating a tablet.
+  useEffect(() => {
+    if (!drawerOpen) return;
+    const desktop = window.matchMedia('(min-width: 64rem)');
+    const closeOnDesktop = () => {
+      if (desktop.matches) setDrawerOpen(false);
+    };
+    desktop.addEventListener('change', closeOnDesktop);
+    return () => desktop.removeEventListener('change', closeOnDesktop);
+  }, [drawerOpen]);
 
   const toggle = useCallback(() => {
     setExpanded((current) => {
@@ -786,15 +824,24 @@ export function AppShell({
           }}
         />
         <main
+          onPointerMove={(event) => {
+            if (event.pointerType === 'touch' || !(event.target instanceof Element)) return;
+            const card = event.target.closest<HTMLElement>('.surface, [data-slot="card"]');
+            if (!card || !card.matches(':hover')) return;
+            const bounds = card.getBoundingClientRect();
+            card.style.setProperty('--shine-x', String(event.clientX - bounds.left) + 'px');
+            card.style.setProperty('--shine-y', String(event.clientY - bounds.top) + 'px');
+          }}
           ref={(node) => {
             if (node) node.dataset['interactive'] = 'true';
           }}
-          className="mx-auto w-full max-w-[1400px] px-4 pt-8 pb-28 sm:px-6 lg:px-10"
+          className="mx-auto w-full max-w-[1400px] px-4 pt-4 pb-28 sm:px-6 sm:pt-6 lg:px-10"
         >
           {children}
         </main>
       </div>
 
+      <MobileShortcuts />
       {/* Below `lg` the sidebar becomes a drawer, always expanded. Radix gives
           it the same focus trap and Escape-to-close as any dialog. */}
       <DialogPrimitive.Root open={drawerOpen} onOpenChange={setDrawerOpen}>

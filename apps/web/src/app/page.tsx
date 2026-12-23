@@ -1,5 +1,13 @@
-import { ArrowRightIcon, ArrowUpRightIcon, BoxesIcon, ClipboardListIcon } from 'lucide-react';
+import {
+  ArrowRightIcon,
+  ArrowUpRightIcon,
+  BoxesIcon,
+  ClipboardListIcon,
+  FlaskConicalIcon,
+  ChartNoAxesCombinedIcon,
+} from 'lucide-react';
 import Link from 'next/link';
+import './overview.css';
 
 import { BloodGroupBadge } from '@/components/domain/blood-group-badge';
 import { ExpiryHorizonChart, type HorizonPoint } from '@/components/domain/expiry-horizon-chart';
@@ -10,6 +18,7 @@ import { TemperatureRangeBar } from '@/components/domain/temperature-range-bar';
 import { UnitLabelCard } from '@/components/domain/unit-label-card';
 import { WastageBars } from '@/components/domain/wastage-bars';
 import { BloodHero } from '@/components/landing/blood-hero';
+import { RedCell } from '@/components/landing/red-cell';
 import { Kicker } from '@/components/layout/page-header';
 import { Button } from '@/components/ui/button';
 import { ShootingStars } from '@/components/ui/shooting-stars';
@@ -88,6 +97,7 @@ export default async function OverviewPage() {
     .filter(({ unit }) => unit.status === 'available' && unit.componentClass === 'red_cells')
     .sort((a, b) => Date.parse(a.unit.expiresAt) - Date.parse(b.unit.expiresAt))[0];
   const firstGroup = firstToExpire?.group ?? null;
+  const meta = `${date.weekday} ${date.dayMonth} ${date.year} · shelf read at ${formatTime(summary.now)}`;
 
   return (
     <div className="space-y-5">
@@ -97,7 +107,7 @@ export default async function OverviewPage() {
       {/* ------------------------------------------------------------------ */}
       <BloodHero
         kicker="Shift overview"
-        meta={`${date.weekday} ${date.dayMonth} ${date.year} · shelf read at ${formatTime(summary.now)}`}
+        meta={meta}
         actions={
           <>
             <Button asChild>
@@ -107,46 +117,65 @@ export default async function OverviewPage() {
               </Link>
             </Button>
             <Button variant="outline" asChild>
-              <Link href="/planning">Planning &amp; reports</Link>
+              <Link href="/planning">
+                <ChartNoAxesCombinedIcon aria-hidden="true" />
+                Planning &amp; reports
+              </Link>
             </Button>
             <Button variant="outline" asChild>
-              <Link href="/lab">Laboratory queue</Link>
+              <Link href="/lab">
+                <FlaskConicalIcon aria-hidden="true" />
+                Laboratory queue
+              </Link>
             </Button>
           </>
         }
       />
-
       {/* One light runs along one card's edge at a time. Decoration. */}
       <ShootingStars className="space-y-5">
         {/* ------------------------------------------------------------------ */}
         {/* Headline figures                                                   */}
         {/* ------------------------------------------------------------------ */}
-        <section className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
-          <StatTile
-            className="md:col-span-2"
-            label="Units available"
-            value={summary.unitsAvailable}
-            sub={`${String(summary.unitsQuarantined)} in quarantine · ${String(summary.unitsReserved)} reserved`}
-            hint="Released stock in this facility's custody. A unit in transit belongs to neither sender nor receiver."
-            {...(firstToExpire !== undefined && firstGroup !== null
-              ? {
-                  aside: (
-                    <UnitLabelCard unitNumber={firstToExpire.unit.unitNumber} group={firstGroup} />
-                  ),
-                }
-              : {})}
-          />
+        <section
+          aria-label="Shift totals"
+          className="shift-totals grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4"
+        >
+          <div className="stock-summary relative col-span-2">
+            <StatTile
+              className="h-full"
+              icon={BoxesIcon}
+              label="Units available"
+              value={summary.unitsAvailable}
+              breakdown={[
+                { value: summary.unitsQuarantined, label: 'In quarantine' },
+                { value: summary.unitsReserved, label: 'Reserved' },
+              ]}
+              hint="Released units held here. Units in transit are excluded at both facilities."
+              {...(firstToExpire !== undefined && firstGroup !== null
+                ? {
+                    aside: (
+                      <UnitLabelCard
+                        unitNumber={firstToExpire.unit.unitNumber}
+                        group={firstGroup}
+                      />
+                    ),
+                  }
+                : {})}
+            />
 
+            <RedCell />
+          </div>
           <Link
             href="/lab"
             className="group block rounded-[calc(var(--radius)+4px)] focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none"
           >
             <StatTile
               className="h-full transition-colors group-hover:border-white/15"
+              icon={FlaskConicalIcon}
               label="Awaiting release"
               value={summary.awaitingReleaseDecision}
               sub={`${String(summary.blockedInLab)} blocked in the laboratory`}
-              hint="Record is clear. Needs a quality officer who did not record the results."
+              hint="Review requires a quality officer who did not record the results."
               {...(summary.awaitingReleaseDecision > 0
                 ? { state: { tone: 'caution' as const, label: 'Decision due' } }
                 : {})}
@@ -159,10 +188,11 @@ export default async function OverviewPage() {
           >
             <StatTile
               className="h-full transition-colors group-hover:border-white/15"
+              icon={ClipboardListIcon}
               label="Requests"
               value="—"
-              sub="Request and issue arrive with module M6"
-              hint="Nothing is counted here until hospital requests are built. No request is shown that does not exist."
+              sub="Hospital requests and issue"
+              hint="Counts will appear when module M6 is available."
               state={{ tone: 'neutral' as const, label: 'Not built yet' }}
             />
           </Link>
@@ -171,7 +201,7 @@ export default async function OverviewPage() {
         {/* ------------------------------------------------------------------ */}
         {/* Expiry horizon + the right-hand column                             */}
         {/* ------------------------------------------------------------------ */}
-        <section className="grid gap-4 xl:grid-cols-3">
+        <section className="grid grid-cols-1 gap-4 xl:grid-cols-3">
           <div className="surface relative overflow-hidden p-6 xl:col-span-2">
             {/* A soft light over the plot. Decoration only. */}
             <span
@@ -213,7 +243,7 @@ export default async function OverviewPage() {
           <div className="flex flex-col gap-4">
             {/* Requests: M6 */}
             <div className="surface p-5">
-              <div className="flex items-center justify-between gap-3">
+              <div className="flex flex-wrap items-center justify-between gap-3">
                 <Kicker>Most urgent request</Kicker>
                 <StateBadge tone="neutral">Arrives with M6</StateBadge>
               </div>
@@ -243,8 +273,10 @@ export default async function OverviewPage() {
               <ul className="mt-4 space-y-4">
                 {devices.map((device) => (
                   <li key={device.location.id}>
-                    <div className="mb-1.5 flex items-center justify-between gap-3">
-                      <span className="min-w-0 truncate text-sm">{device.location.name}</span>
+                    <div className="mb-1.5 flex flex-wrap items-center justify-between gap-2">
+                      <span className="min-w-0 text-sm [overflow-wrap:anywhere]">
+                        {device.location.name}
+                      </span>
                       <span className="flex shrink-0 items-center gap-2">
                         <span className="font-mono text-xs text-foreground">
                           {formatTemperature(device.lastReadingC)}
@@ -281,7 +313,7 @@ export default async function OverviewPage() {
         {/* ------------------------------------------------------------------ */}
         {/* Red cells by group + laboratory queue                              */}
         {/* ------------------------------------------------------------------ */}
-        <section className="grid gap-4 xl:grid-cols-5">
+        <section className="grid grid-cols-1 gap-4 xl:grid-cols-5">
           <div className="surface relative overflow-hidden p-6 xl:col-span-3">
             <span
               aria-hidden="true"
@@ -310,7 +342,7 @@ export default async function OverviewPage() {
           </div>
 
           <div className="surface p-6 xl:col-span-2">
-            <div className="flex items-center justify-between gap-3">
+            <div className="flex flex-wrap items-center justify-between gap-3">
               <Kicker>Laboratory queue</Kicker>
               <Button variant="ghost" size="sm" asChild>
                 <Link href="/lab">
@@ -370,7 +402,7 @@ export default async function OverviewPage() {
         {/* ------------------------------------------------------------------ */}
         {/* Expiry pressure + wastage                                          */}
         {/* ------------------------------------------------------------------ */}
-        <section className="grid gap-4 xl:grid-cols-5">
+        <section className="grid grid-cols-1 gap-4 xl:grid-cols-5">
           <div className="surface relative overflow-hidden p-6 xl:col-span-3">
             <div className="relative flex flex-wrap items-start justify-between gap-4">
               <div>

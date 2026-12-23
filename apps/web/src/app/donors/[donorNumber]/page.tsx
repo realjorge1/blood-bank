@@ -1,3 +1,4 @@
+import { SectionArt } from '@/components/layout/section-art';
 import { ArrowLeftIcon, InfoIcon } from 'lucide-react';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
@@ -77,30 +78,33 @@ export default async function DonorDetailPage({
 
       <header className="relative mb-6 surface p-5">
         <div className="flex flex-wrap items-start justify-between gap-6">
-          <div className="space-y-3">
-            <p className="text-xs text-muted-foreground">Donor</p>
-            <h1 className="text-2xl font-bold tracking-tight">{name}</h1>
-            <div className="flex flex-wrap items-center gap-2">
-              <span className="font-mono text-xs text-muted-foreground">{donor.donorNumber}</span>
-              {group === null ? (
-                <Badge variant="outline">Group not on record</Badge>
-              ) : (
-                <BloodGroupBadge group={group} size="md" />
-              )}
-              {donor.historicalGroup !== null &&
-                (donor.historicalGroup.confirmed ? (
-                  <StateBadge tone="cleared">Group confirmed</StateBadge>
+          <div className="record-title">
+            <SectionArt />
+            <div className="space-y-3">
+              <p className="text-xs text-muted-foreground">Donor</p>
+              <h1 className="text-2xl font-bold tracking-tight">{name}</h1>
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="font-mono text-xs text-muted-foreground">{donor.donorNumber}</span>
+                {group === null ? (
+                  <Badge variant="outline">Group not on record</Badge>
                 ) : (
-                  <StateBadge tone="caution">Group unconfirmed</StateBadge>
-                ))}
-              <StateBadge tone={donor.consent.current ? 'cleared' : 'caution'}>
-                {donor.consent.current
-                  ? `Consent ${donor.consent.version ?? ''}`.trim()
-                  : 'No current consent'}
-              </StateBadge>
-              {donor.status !== 'active' && (
-                <StateBadge tone="blocked">{humanise(donor.status)}</StateBadge>
-              )}
+                  <BloodGroupBadge group={group} size="md" />
+                )}
+                {donor.historicalGroup !== null &&
+                  (donor.historicalGroup.confirmed ? (
+                    <StateBadge tone="cleared">Group confirmed</StateBadge>
+                  ) : (
+                    <StateBadge tone="caution">Group unconfirmed</StateBadge>
+                  ))}
+                <StateBadge tone={donor.consent.current ? 'cleared' : 'caution'}>
+                  {donor.consent.current
+                    ? `Consent ${donor.consent.version ?? ''}`.trim()
+                    : 'No current consent'}
+                </StateBadge>
+                {donor.status !== 'active' && (
+                  <StateBadge tone="blocked">{humanise(donor.status)}</StateBadge>
+                )}
+              </div>
             </div>
           </div>
 
@@ -221,7 +225,7 @@ export default async function DonorDetailPage({
                     <span className="text-xs text-muted-foreground">Required action&nbsp;</span>
                     {finding.requiredAction}
                   </p>
-                  <p className="mt-1.5 font-mono text-[10px] uppercase tracking-wider text-muted-foreground/70">
+                  <p className="mt-1.5 font-mono text-caption uppercase tracking-wider text-muted-foreground/70">
                     {finding.code}
                   </p>
                 </li>

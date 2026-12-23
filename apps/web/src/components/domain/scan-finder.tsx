@@ -326,7 +326,7 @@ export function ScanFinderProvider({ children }: { readonly children?: ReactNode
                         <SearchIcon className="size-4 shrink-0 text-primary" aria-hidden="true" />
                         <span className="min-w-0 flex-1 truncate">{option.label}</span>
                         {index === 0 && (
-                          <kbd className="rounded border border-border bg-muted/60 px-1.5 font-mono text-[10px] text-muted-foreground">
+                          <kbd className="rounded border border-border bg-muted/60 px-1.5 font-mono text-caption text-muted-foreground">
                             Enter
                           </kbd>
                         )}
@@ -379,10 +379,10 @@ export function ScanSearchTrigger({ collapsed = false }: { readonly collapsed?: 
       <span className={cn('flex-1 text-left', collapsed && 'sr-only')}>Scan or find</span>
       {!collapsed && (
         <span aria-hidden="true" className="flex gap-1">
-          <kbd className="rounded-md border border-white/[0.08] bg-white/[0.04] px-1.5 py-0.5 font-mono text-[10px]">
+          <kbd className="rounded-md border border-white/[0.08] bg-white/[0.04] px-1.5 py-0.5 font-mono text-caption">
             Ctrl
           </kbd>
-          <kbd className="rounded-md border border-white/[0.08] bg-white/[0.04] px-1.5 py-0.5 font-mono text-[10px]">
+          <kbd className="rounded-md border border-white/[0.08] bg-white/[0.04] px-1.5 py-0.5 font-mono text-caption">
             K
           </kbd>
         </span>
@@ -392,8 +392,8 @@ export function ScanSearchTrigger({ collapsed = false }: { readonly collapsed?: 
 }
 
 /**
- * The floating scan button, bottom right on every screen. On a tablet at the
- * bench, where there is no keyboard for Ctrl K, this is the way in.
+ * The fixed scanner sits beside the desktop toolbar or in the centre of
+ * the mobile shortcuts. Keeping one button preserves the focus return target.
  */
 export function ScanFab() {
   const { open } = useScanFinder();

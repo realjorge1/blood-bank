@@ -1,3 +1,4 @@
+import { SectionArt } from '@/components/layout/section-art';
 import { ArrowLeftIcon, TagIcon } from 'lucide-react';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
@@ -105,31 +106,34 @@ export default async function UnitDetailPage({
       {/* ---------------------------------------------------------------- */}
       <header className="relative mb-6 surface p-5">
         <div className="flex flex-wrap items-start justify-between gap-6">
-          <div className="space-y-3">
-            <p className="text-xs text-muted-foreground">Blood unit</p>
-            <h1 className="font-mono text-2xl font-bold tracking-tight break-all">
-              {unit.unitNumber}
-            </h1>
-            <div className="flex flex-wrap items-center gap-2">
-              {detail.group === null ? (
-                <StateBadge tone="caution" size="md">
-                  Group not determined
+          <div className="record-title">
+            <SectionArt />
+            <div className="space-y-3">
+              <p className="text-xs text-muted-foreground">Blood unit</p>
+              <h1 className="font-mono text-2xl font-bold tracking-tight break-all">
+                {unit.unitNumber}
+              </h1>
+              <div className="flex flex-wrap items-center gap-2">
+                {detail.group === null ? (
+                  <StateBadge tone="caution" size="md">
+                    Group not determined
+                  </StateBadge>
+                ) : (
+                  <BloodGroupBadge group={detail.group} size="lg" />
+                )}
+                <StateBadge tone={unitStatusTone(unit.status)} size="md">
+                  {statusLabel}
                 </StateBadge>
-              ) : (
-                <BloodGroupBadge group={detail.group} size="lg" />
-              )}
-              <StateBadge tone={unitStatusTone(unit.status)} size="md">
-                {statusLabel}
-              </StateBadge>
-              <StateBadge tone={expiryBandTone(detail.expiry.band)} size="md">
-                {formatTimeRemaining(detail.expiry)}
-              </StateBadge>
-              <Badge variant="outline">{UNIT_ORIGIN_LABELS[unit.origin]}</Badge>
-              {unit.attributes.map((a) => (
-                <Badge key={a} variant="outline">
-                  {humanise(a)}
-                </Badge>
-              ))}
+                <StateBadge tone={expiryBandTone(detail.expiry.band)} size="md">
+                  {formatTimeRemaining(detail.expiry)}
+                </StateBadge>
+                <Badge variant="outline">{UNIT_ORIGIN_LABELS[unit.origin]}</Badge>
+                {unit.attributes.map((a) => (
+                  <Badge key={a} variant="outline">
+                    {humanise(a)}
+                  </Badge>
+                ))}
+              </div>
             </div>
           </div>
 

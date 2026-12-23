@@ -42,7 +42,7 @@ function TraceNode({
 }) {
   const body = (
     <>
-      <p className="font-mono text-[10px] tracking-[0.2em] text-muted-foreground uppercase">
+      <p className="font-mono text-caption tracking-[0.2em] text-muted-foreground uppercase">
         {kicker}
       </p>
       <div className="mt-1.5 space-y-1.5">{children}</div>

@@ -18,7 +18,7 @@ export function RoleSelect({
       onChange={(event) => {
         event.currentTarget.form?.requestSubmit();
       }}
-      className="h-5 rounded border border-caution/30 bg-transparent px-1 text-[11px] text-caution outline-none focus-visible:ring-2 focus-visible:ring-caution/50"
+      className="h-6 min-w-0 max-w-[60vw] rounded border border-caution/30 bg-transparent px-1 text-caption text-caution outline-none focus-visible:ring-2 focus-visible:ring-caution/50"
     >
       {roles.map((role) => (
         <option key={role.key} value={role.key} className="bg-[var(--dev-band)]">

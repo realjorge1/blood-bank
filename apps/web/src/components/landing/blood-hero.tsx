@@ -280,7 +280,7 @@ export function BloodHero({
         className="pointer-events-none absolute -inset-x-16 -inset-y-28 h-[calc(100%+14rem)] w-[calc(100%+8rem)] [mask-composite:intersect] [mask-image:linear-gradient(to_bottom,transparent,#000_96px,#000_calc(100%_-_96px),transparent),linear-gradient(to_right,transparent,#000_56px,#000_calc(100%_-_56px),transparent)]"
       />
 
-      <div className="relative grid gap-6 py-2 md:min-h-[380px] md:grid-cols-[minmax(0,1.05fr)_minmax(0,0.95fr)] lg:min-h-[400px]">
+      <div className="relative grid grid-cols-1 gap-4 py-2 md:min-h-[380px] md:grid-cols-[minmax(0,1.05fr)_minmax(0,0.95fr)] md:gap-6 lg:min-h-[400px]">
         <div className="@container flex flex-col justify-center">
           <Kicker>{kicker}</Kicker>
 
@@ -289,7 +289,7 @@ export function BloodHero({
             id="haemos-hero-title"
             // One sentence to a screen reader; two lines on screen.
             aria-label="Donate blood, save a life"
-            className="mt-4 text-[clamp(2.5rem,11.6cqi,5.75rem)] leading-[0.92] tracking-[-0.02em] uppercase"
+            className="mt-4 text-[min(11.6cqi,5.75rem)] leading-[0.92] tracking-[-0.02em] uppercase"
           >
             <span
               data-hero-ink="crimson"
@@ -313,13 +313,21 @@ export function BloodHero({
           </p>
           <p className="mt-2 font-mono text-xs text-muted-foreground/80">{meta}</p>
 
-          {actions !== undefined && <div className="mt-5 flex flex-wrap gap-2">{actions}</div>}
+          {actions !== undefined && (
+            <div className="hero-actions mt-5 grid grid-cols-2 gap-2 sm:flex sm:flex-wrap">
+              {actions}
+            </div>
+          )}
         </div>
 
         {/* The picture's slot. Particles are drawn into it from the canvas;
             the still artwork appears only if they cannot be. A dark pool
             behind it quiets the background grid. */}
-        <div ref={artRef} aria-hidden="true" className="relative h-[280px] sm:h-[320px] md:h-auto">
+        <div
+          ref={artRef}
+          aria-hidden="true"
+          className="relative h-[clamp(210px,64vw,320px)] md:h-auto"
+        >
           <span className="pointer-events-none absolute -inset-16 -z-10 rounded-full bg-[radial-gradient(closest-side,var(--hero-halo),transparent)]" />
           <span className="pointer-events-none absolute -inset-8 -z-10 rounded-full bg-[radial-gradient(closest-side,rgba(24,206,242,0.07),transparent_70%)]" />
           {mode === 'still' && (
