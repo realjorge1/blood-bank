@@ -12,11 +12,13 @@
  */
 
 import { cache } from 'react';
+import { demo } from './runtime';
+import { demoTime } from './demo';
 
 import type { CalendarDate, Instant } from '../domain/types';
 
 /** Server time for this request, as an ISO-8601 instant. */
-export const serverNow = cache((): Instant => new Date().toISOString());
+export const serverNow = cache((): Instant => (demo ? demoTime : new Date().toISOString()));
 
 /** Server date for this request, as `YYYY-MM-DD` (UTC). */
 export function serverToday(): CalendarDate {

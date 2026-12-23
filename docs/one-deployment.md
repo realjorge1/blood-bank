@@ -6,6 +6,15 @@ migrations. Use synthetic records only. Don't run the standalone API against
 the same data directory. Restart dev after changing the API or contracts.
 The optional HAEMOS_API_URL override is only for local testing.
 
+## Public demo
+
+On Vercel, a deployment with none of the server variables below opens a
+read-only snapshot of fictional records. Set HAEMOS_DEMO=0 to opt out.
+To preview locally, set HAEMOS_DEMO=1 for a production build and start.
+Any production variable in the list disables this fallback. Incomplete
+configuration stays locked. The snapshot uses a fixed clock and no database.
+Regenerate it from the repository root with `node --import tsx scripts/generate-demo.mjs`.
+
 ## Deploy
 
 Use the Git repository and commit containing this change. Set the Vercel project

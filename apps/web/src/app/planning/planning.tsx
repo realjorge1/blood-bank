@@ -107,11 +107,13 @@ export function Planning({
   days,
   section = '',
   manage = false,
+  readOnly = false,
 }: {
   data: Snapshot;
   days: number;
   section?: string;
   manage?: boolean;
+  readOnly?: boolean;
 }) {
   const [notice, setNotice] = useState('');
   const [busy, setBusy] = useState(false);
@@ -827,7 +829,7 @@ export function Planning({
               />
             </>
           )}
-          {plan && (
+          {plan && !readOnly && (
             <Button disabled={busy} onClick={() => void save('runs', report.scenario)}>
               Save forecast and plan
             </Button>

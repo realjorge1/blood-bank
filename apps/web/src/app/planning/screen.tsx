@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import { SectionArt } from '@/components/layout/section-art';
 import { apiGet } from '@/lib/data/api';
+import { demo } from '@/lib/data/runtime';
 import { can, me } from '@/lib/data/gateway';
 import type { Snapshot } from '@/lib/planning';
 import { Planning } from './planning';
@@ -48,6 +49,7 @@ export async function PlanningScreen({
         </nav>
       </header>
       <Planning
+        readOnly={demo}
         data={data}
         days={days}
         section={section}

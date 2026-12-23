@@ -1,4 +1,5 @@
-import { local, runtime, sessionCookie } from './runtime';
+import { demo, local, runtime, sessionCookie } from './runtime';
+import { demoRead } from './demo';
 import { cookies } from 'next/headers';
 import { redirect } from 'next/navigation';
 
@@ -56,6 +57,23 @@ async function send<T>(
     readonly idempotencyKey?: string;
   } = {},
 ): Promise<T> {
+  if (demo) {
+    if (method !== 'GET')
+      throw new ApiError(
+        403,
+        'DEMO_READ_ONLY',
+        'The demo is read-only. No changes were saved.',
+        null,
+        [],
+        {},
+        {},
+        null,
+      );
+    const result = demoRead(path);
+    if (result === undefined)
+      throw new ApiError(404, 'NOT_FOUND', 'Sample record not found.', null, [], {}, {}, null);
+    return structuredClone(result) as T;
+  }
   const headers: Record<string, string> = {};
   if (local) headers['x-dev-role'] = await devRole();
   else {

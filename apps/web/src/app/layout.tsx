@@ -1,4 +1,4 @@
-import { local, configured, sessionCookie } from '@/lib/data/runtime';
+import { demo, local, configured, sessionCookie } from '@/lib/data/runtime';
 import type { Metadata } from 'next';
 import { cookies } from 'next/headers';
 import { Geist, Geist_Mono } from 'next/font/google';
@@ -92,7 +92,7 @@ export default async function RootLayout({
   const cookieStore = await cookies();
   const ready = local || configured();
   const identity = ready && (local || cookieStore.has(sessionCookie)) ? await whoAmI() : null;
-  if (!local && !identity)
+  if (!local && !demo && !identity)
     return (
       <html lang="en">
         <body>
@@ -130,7 +130,12 @@ export default async function RootLayout({
       <body className={`${geistSans.variable} ${geistMono.variable} antialiased`}>
         <KineticGrid globalColor="graphite">
           <ScanFinderProvider>
-            {local ? (
+            {demo ? (
+              <div className="bg-amber-100 px-3 py-2 text-center text-xs font-semibold text-amber-950">
+                Read-only demo · Fictional records · Do not enter personal data or use for clinical
+                decisions
+              </div>
+            ) : local ? (
               <IdentityBand
                 displayName={identity?.displayName ?? null}
                 roleKey={role}

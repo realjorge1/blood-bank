@@ -3,6 +3,7 @@ dist/
 build/
 coverage/
 package-lock.json
+apps/web/src/lib/data/demo.json
 *.sql
 .env.example
 
